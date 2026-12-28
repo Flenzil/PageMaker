@@ -86,9 +86,6 @@ def build_pages(
     card_maker.assign_image_paths_to_cards(sides, image_paths)
     get_images.trim_image_cache(keep=image_paths.values())
 
-    cards = card_maker.combine_front_and_backs(fronts, backs, generic_back)
-
-    # Place all cards with backs first, minimising the number of 2-sided pages
-    cards.sort(key=lambda card: card.back is None)
+    cards = card_maker.combine_and_sort(fronts, backs, generic_back)
 
     return make_pages(options, cards, output_dir, progress_of('pages'))

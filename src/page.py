@@ -159,18 +159,15 @@ class Page():
             self.add_crop_marks(page, x_pos, y_pos)
 
 
-    def update_position_on_page(self) -> tuple[int, int, int]:
-        '''Calculate in which row and column next image should placed'''
-        current_col = self.current_col + 1
-        current_row = self.current_row
+    def move_to_next_position(self) -> None:
+        '''Move to the column and row in which the next card should be placed'''
+        self.current_col += 1
 
-        if current_col >= self.columns:
-            current_col = 0
-            current_row += 1
+        if self.current_col >= self.columns:
+            self.current_col = 0
+            self.current_row += 1
 
-        current_col_back = self.columns - current_col - 1
-
-        return current_col, current_row, current_col_back
+        self.current_col_back = self.columns - self.current_col - 1
 
 
     def add_image_to_page(self, card: DoubleSidedCard) -> None:
@@ -201,7 +198,7 @@ class Page():
             x, y = self.paste_position(current_col=self.current_col_back)
             self.paste_image(card.back, page=self.back, x_pos=x, y_pos=y)
 
-        self.current_col, self.current_row, self.current_col_back = self.update_position_on_page()
+        self.move_to_next_position()
 
         if self.current_row >= self.rows:
             self.is_full = True

@@ -90,6 +90,9 @@ def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
             card = CardParser(card_xml).extract_card()
             cards.append(card)
 
+    if not cards:
+        raise InvalidProjectException('No cards found.')
+
     if backs_xml is None:
         backs = []
     else:
@@ -158,3 +161,8 @@ def combine_front_and_backs(fronts: list[Card], backs: list[Card], generic_back:
             cards.append(card)
 
     return cards
+
+
+def combine_and_sort(fronts: list[Card], backs: list[Card], generic_back: Card|None = None) -> list[DoubleSidedCard]:
+    '''Combine fronts and backs, placing cards with backs first to minimise the number of 2-sided pages.'''
+    return sorted(combine_front_and_backs(fronts, backs, generic_back), key=lambda card: card.back is None)
