@@ -312,7 +312,8 @@ def create_cards(args: CLIArgs, xml = None) -> list[DoubleSidedCard]:
     extra_fronts, extra_backs = add_extra_images(fronts)
 
     fronts = fronts + extra_fronts
-    backs = backs + extra_backs
+    # Custom backs come first so that they replace any existing back for the same slots
+    backs = extra_backs + backs
 
     # Asynchronously load card images - downloading if necessary. 
     card_images = get_images.get_card_images(fronts + backs + [generic_back])

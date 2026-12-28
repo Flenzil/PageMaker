@@ -70,6 +70,20 @@ class TestAddExtraImages(unittest.TestCase):
         self.assertEqual(extra_fronts[0].slots, extra_backs[0].slots)
         self.assertNotEqual(extra_fronts[0].id, extra_backs[0].id)
 
+    def test_custom_back_replaces_existing_back(self):
+        existing_back = Card(copies=2, slots=['1', '2'], name='Old', id='old', has_bleed=True, image_path=Path('old.png'))
+        custom_back = Card(copies=2, slots=['1', '2'], name='New', id='x', has_bleed=False, image_path=Path('new.png'))
+
+        with patch.multiple(
+            'src.card_maker',
+            get_cards_info_from_xml=lambda xml: ([self.front], [existing_back], existing_back),
+            remove_old_images=lambda exceptions: None,
+            add_extra_images=lambda cards: ([], [custom_back]),
+        ), patch('src.get_images.get_card_images', return_value={}):
+            cards = src.card_maker.create_cards(MagicMock(use_generic_card_backs=False), xml='unused')
+
+        self.assertIs(cards[0].back, custom_back)
+
 
 if __name__ == '__main__':
     unittest.main()
