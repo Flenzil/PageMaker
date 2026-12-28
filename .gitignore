@@ -5,6 +5,4 @@ __pycache__/
 pages/
 data/
 gui/
-dockerfile
-makefile
 params_local.py
