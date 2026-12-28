@@ -60,7 +60,7 @@ function createCard({ id, name, left, top, width, height, image, crop_marks: cro
   const card = document.createElement("div");
   card.className = "preview-card";
   const customImage = findCustomImage(id);
-  card.title = customImage?.label ?? name;
+  card.dataset.tooltip = customImage?.label ?? name;
   setPosition(card, { left, top, width, height });
 
   const bleed = document.createElement("div");

@@ -1,7 +1,7 @@
 {# What an option is called, with an explanation when hovering over it #}
 {% macro option_label(text, hover, for=None, id=None) %}
-  <{{ 'label' if for else 'span' }} class="option-label" {% if for %}for="{{ for }}"{% endif %} {% if id %}id="{{ id }}"{% endif %}>
-    {{- text }}<span class="tooltip-text">{{ hover }}</span>
+  <{{ 'label' if for else 'span' }} class="option-label" {% if for %}for="{{ for }}"{% endif %} {% if id %}id="{{ id }}"{% endif %} data-tooltip="{{ hover }}">
+    {{- text }}
   </{{ 'label' if for else 'span' }}>
 {% endmacro %}
 
@@ -39,7 +39,7 @@
       <div class="option" data-part="x" hidden>{{ amount(name ~ '-x', label ~ ' X', max, step, default, unit, hover) }}</div>
       <div class="option" data-part="y" hidden>{{ amount(name ~ '-y', label ~ ' Y', max, step, default, unit, hover) }}</div>
     </div>
-    <label class="chip" title="Set X and Y separately">
+    <label class="chip" data-tooltip="Set X and Y separately">
       <input type="checkbox" name="separate-{{ name }}" id="separate-{{ name }}" aria-label="Set {{ label }} X and Y separately">
       X/Y
     </label>

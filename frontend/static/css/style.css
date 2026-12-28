@@ -370,39 +370,31 @@ input[type="range"]::-moz-range-thumb {
   margin-right: 7ch;
 }
 
-/* Only after a moment, to not be in the way */
-.tooltip-text {
-  position: absolute;
+#tooltip {
+  position: fixed;
   z-index: 10;
-  bottom: calc(100% + 4px);
-  left: 0;
   width: max-content;
   max-width: min(330px, 80vw);
   padding: 6px 10px;
   border: 2px solid var(--accent-color);
+  font-size: 14px;
+  overflow-wrap: anywhere;
   background-color: black;
   color: white;
-  visibility: hidden;
+  box-shadow: var(--shadow);
   pointer-events: none;
 }
 
-.option-label:hover .tooltip-text {
-  visibility: visible;
-  transition: visibility 0s 0.35s !important;
-}
 
 
-
-/* The paper, which is white whatever the theme */
+/* The paper */
 #preview {
   aspect-ratio: 1 / 1.4142;
   width: 100%;
   position: relative;
   overflow: hidden;
-  background-color: white;
+  background-color: var(--panel-colour);
   border: var(--border);
-  /* Otherwise the gaps between light dashes can't be seen on white */
-  background-clip: padding-box;
   box-shadow: var(--panel-shadow);
 }
 

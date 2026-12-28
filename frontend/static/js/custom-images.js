@@ -82,7 +82,7 @@ function createRow(image) {
 
   const name = row.querySelector(".custom-image-name");
   name.textContent = image.label;
-  name.title = image.label;
+  name.dataset.tooltip = image.label;
 
   row.querySelector(".custom-image-use span").textContent = image.backOf === null ? "" : "Back of";
 
