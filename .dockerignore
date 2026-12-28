@@ -1,0 +1,5 @@
+# Only send what the Dockerfile copies
+*
+!requirements.txt
+!src/
+**/__pycache__/

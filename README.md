@@ -55,6 +55,20 @@ folder if necessary.
 
 Developers can create a `params_local.py` in the `src` folder to override parameters in `params.py` without overwriting the original.
 
+### Docker
+Docker can be used instead of installing Python and the dependencies. Build the image once, and again after updating the code:
+```
+docker build -t page-maker .
+```
+
+Then run it from the `PageMaker/` folder, adding any optional arguments to the end:
+```
+mkdir -p pages
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD/data:/page_maker/data" -v "$PWD/pages:/page_maker/pages" page-maker -q medium
+```
+
+The `-v` options share the `data` and `pages` folders with the container, `-it` allows it to ask about custom images and `--user` makes sure that you own the pages it creates.
+
 ## Optional Arguments
 |Long Argument|Short Argument|Description|Default|
 |:-----------:|:------------:|:---------:|:-----:|
