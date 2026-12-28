@@ -84,6 +84,12 @@ def index():
         args = extract_args_from_page(page_kwargs)
         xml = request.files['uploaded_xml']
 
+        try:
+            # Exits on invalid combinations of options, which would otherwise stop the server
+            CLIArgsManager(argv=args)
+        except SystemExit:
+            return 'Invalid combination of options. Note that .pdf output is only available for A4.', 400
+
         src.main.main(xml, argv=args) 
 
         buffer = io.BytesIO()
