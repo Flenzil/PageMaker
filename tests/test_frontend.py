@@ -61,7 +61,10 @@ class TestFrontend(unittest.TestCase):
         response = self.post('/preview').json
         self.assertEqual(response['deck'], {
             'cards': 2,
+            'different': 2,
+            'with_backs': 1,
             'sheets': 1,
+            'spaces': 7,
             'fronts': [{'id': 'red', 'name': 'Red'}, {'id': 'green', 'name': 'Green'}],
         })
         self.assertEqual([page['name'] for page in response['pages']], ['1', '1 back'])

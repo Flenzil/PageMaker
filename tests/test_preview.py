@@ -26,6 +26,8 @@ class TestDescribePages(unittest.TestCase):
         self.assertEqual([card['id'] for card in pages[0]['cards']], ['double'] + ['single'] * 8)
         self.assertEqual([card['id'] for card in pages[1]['cards']], ['back'])
         self.assertEqual(len(pages[2]['cards']), 2)
+        # More cards fit on a page without bleed
+        self.assertEqual((pages[0]['spaces'], pages[2]['spaces']), (0, 7))
 
     def test_back_is_behind_its_front(self):
         front, back = (page['cards'][0] for page in describe_pages(self.project, Options())[:2])

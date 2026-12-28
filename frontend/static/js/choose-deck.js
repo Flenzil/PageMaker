@@ -9,6 +9,7 @@ async function chooseDeck(file) {
   setDeck(new Blob([await file.arrayBuffer()], { type: "text/xml" }));
   document.getElementById("deck-name").textContent = file.name;
   document.getElementById("deck-details").textContent = "";
+  document.getElementById("deck-summary").hidden = true;
   document.getElementById("deck-drop").classList.add("chosen");
 
   showFirstPage();

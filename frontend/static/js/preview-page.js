@@ -7,6 +7,7 @@ const previousButton = document.getElementById("previous-page");
 const nextButton = document.getElementById("next-page");
 const submitButton = document.getElementById("submit-button");
 const deckDetails = document.getElementById("deck-details");
+const deckSummary = document.getElementById("deck-summary");
 
 let pages = [];
 let currentPage = 0;
@@ -124,6 +125,26 @@ function updateBrightness() {
   preview.style.setProperty("--brightness", document.getElementById("brightness-adjust").value);
 }
 
+const COUNTS = {
+  cards: ["card", "cards"],
+  different: ["different", "different"],
+  with_backs: ["with a back", "with backs"],
+  sheets: ["page", "pages"],
+  spaces: ["space left", "spaces left"],
+};
+
+function showSummary(deck) {
+  const describe = (count) => COUNTS[count][deck[count] === 1 ? 0 : 1];
+  deckDetails.textContent = `${deck.cards} ${describe("cards")} on ${deck.sheets} ${describe("sheets")}`;
+
+  for (const number of deckSummary.querySelectorAll("[data-count]")) {
+    const { count } = number.dataset;
+    number.textContent = deck[count];
+    number.nextElementSibling.textContent = describe(count);
+  }
+  deckSummary.hidden = false;
+}
+
 export async function updatePreview() {
   const update = ++latestUpdate;
   updateBrightness();
@@ -142,8 +163,7 @@ export async function updatePreview() {
 
     if (deck) {
       setDeckCards(deck.fronts);
-      const sheets = `${deck.sheets} page${deck.sheets === 1 ? "" : "s"}`;
-      deckDetails.textContent = `${deck.cards} card${deck.cards === 1 ? "" : "s"} on ${sheets}`;
+      showSummary(deck);
     }
   } catch (error) {
     if (update === latestUpdate) {

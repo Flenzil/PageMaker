@@ -1,5 +1,13 @@
 <label id="deck-drop" for="deck-input">
   <span id="deck-name">Drop your MPCFill xml here</span>
   <span id="deck-details">or click to choose it</span>
+  {# Instead of the details, if there is enough space #}
+  <span id="deck-summary" hidden>
+    <span><b data-count="cards"></b> <span></span></span>
+    <span><b data-count="different"></b> <span></span></span>
+    <span><b data-count="with_backs"></b> <span></span></span>
+    <span><b data-count="sheets"></b> <span></span></span>
+    <span data-tooltip="How many more cards fit on the pages."><b data-count="spaces"></b> <span></span></span>
+  </span>
   <input type="file" id="deck-input" accept=".xml,text/xml,application/xml">
 </label>

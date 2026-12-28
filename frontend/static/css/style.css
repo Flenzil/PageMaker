@@ -507,6 +507,27 @@ input[type="range"]::-moz-range-thumb {
   color: black;
 }
 
+#deck-summary {
+  display: none;
+}
+
+#deck-summary > span {
+  display: flex;
+  flex-direction: column;
+  padding: 0 18px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+#deck-summary > span + span {
+  border-left: var(--border);
+}
+
+#deck-summary b {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
 #deck-name, #image-drop-title {
   font-size: 18px;
 }
@@ -546,6 +567,16 @@ input[type="range"]::-moz-range-thumb {
 
   #controls:not(.has-images) #deck-name {
     font-size: clamp(18px, 3.5vh, 30px);
+  }
+
+  /* Takes the place of the details */
+  #controls:not(.has-images) #deck-summary {
+    display: flex;
+    margin-top: 6px;
+  }
+
+  #controls:not(.has-images) #deck-details:has(+ #deck-summary:not([hidden])) {
+    display: none;
   }
 
   /* Keeps the space of the row that is only there for a pdf, so that the rows of both panels line up */

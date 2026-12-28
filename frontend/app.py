@@ -117,9 +117,14 @@ def preview():
         return jsonify(pages=describe_pages(example_project(), options)[:1], deck=None)
 
     pages = describe_pages(project, options)
+    sheets = [page for page in pages if not page['name'].endswith('back')]
+    backs = [page for page in pages if page['name'].endswith('back')]
     return jsonify(pages=pages, deck={
         'cards': sum(card.copies for card in project.fronts),
-        'sheets': sum(not page['name'].endswith('back') for page in pages),
+        'different': len(project.fronts),
+        'with_backs': sum(len(page['cards']) for page in backs),
+        'sheets': len(sheets),
+        'spaces': sum(page['spaces'] for page in sheets),
         'fronts': [{'id': card.id, 'name': card.name} for card in project.fronts if not card.is_custom],
     })
 
