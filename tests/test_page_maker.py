@@ -7,7 +7,6 @@ from unittest.mock import patch
 from PIL import Image
 
 import src.page_maker as page_maker
-import src.params as params
 from src.card import Card
 from src.layout import Layout
 from src.options import Options
@@ -19,14 +18,12 @@ class TestPageMaker(unittest.TestCase):
         self.addCleanup(temp_dir.cleanup)
         self.page_path = Path(temp_dir.name) / 'pages'
         self.image_path = Path(temp_dir.name) / 'images'
-        self.page_path.mkdir()
         self.image_path.mkdir()
 
-        patcher = patch.object(params, 'PAGE_PATH', self.page_path)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
         self.options = Options(quality='low')
+
+    def make_pages(self, cards, options=None):
+        return page_maker.make_pages(options or self.options, cards, self.page_path)
 
     def make_card(self, name, colour):
         image_path = self.image_path / f'{name}.png'
@@ -44,7 +41,7 @@ class TestPageMaker(unittest.TestCase):
             add_image_to_page(page, card)
 
         with patch.object(page_maker.Page, 'add_image_to_page', add_and_count):
-            page_maker.page_maker(self.options, cards)
+            self.make_pages(cards)
 
         self.assertEqual(most_loaded, 1)
 
@@ -56,7 +53,7 @@ class TestPageMaker(unittest.TestCase):
 
         transform_image = page_maker.Page.transform_image
         with patch.object(page_maker.Page, 'transform_image', autospec=True, side_effect=transform_image) as transform:
-            page_maker.page_maker(self.options, [double_sided, single_sided])
+            self.make_pages([double_sided, single_sided])
 
         self.assertEqual(transform.call_count, 4)
         self.assertEqual(single_sided.front.resized_images, {})
@@ -72,13 +69,13 @@ class TestPageMaker(unittest.TestCase):
         card.image_path.write_bytes(card.image_path.read_bytes()[:60])
 
         with self.assertRaisesRegex(Exception, 'a.png'):
-            page_maker.page_maker(self.options, [card // None])
+            self.make_pages([card // None])
 
     def test_back_shared_by_two_fronts_is_printed_on_both(self):
         back = self.make_card('back', 'blue')
         cards = [self.make_card('a', 'red') // back, self.make_card('b', 'green') // back]
 
-        page_maker.page_maker(self.options, cards)
+        self.make_pages(cards)
 
         with Image.open(self.page_path / '1_back.jpg') as page:
             width, height = page.size
@@ -92,7 +89,7 @@ class TestPageMaker(unittest.TestCase):
         self.assertIsNone(back.image)
 
     def test_saved_page_has_real_world_size(self):
-        page_maker.page_maker(self.options, [self.make_card('a', 'red') // None])
+        self.make_pages([self.make_card('a', 'red') // None])
 
         with Image.open(self.page_path / '1.jpg') as page:
             dpi, _ = page.info['dpi']
@@ -101,10 +98,9 @@ class TestPageMaker(unittest.TestCase):
     def test_pdf_page_is_a4(self):
         options = Options(quality='low', save_as_pdf=True)
         with patch.object(page_maker, 'save_pages_as_pdf') as save_pages_as_pdf:
-            page_maker.page_maker(options, [self.make_card('a', 'red') // None])
+            self.make_pages([self.make_card('a', 'red') // None], options)
 
-        self.assertEqual(save_pages_as_pdf.call_args.kwargs['width'], 210)
-        self.assertEqual(save_pages_as_pdf.call_args.kwargs['height'], 297)
+        self.assertEqual(save_pages_as_pdf.call_args.kwargs, {'width': 210, 'height': 297})
 
     def test_no_blank_back_pages_without_bleed(self):
         # This much bleed only leaves room for 6 cards per page, if it were used
@@ -113,12 +109,12 @@ class TestPageMaker(unittest.TestCase):
         cards[0].copies = 9
         cards[1].copies = 9
 
-        page_maker.page_maker(options, cards)
+        self.make_pages(cards, options)
 
         self.assertEqual(sorted(path.name for path in self.page_path.iterdir()), ['1.jpg', '1_back.jpg', '2.jpg'])
 
     def test_failed_save_raises_instead_of_hanging(self):
-        async def failing_save(page, name):
+        async def failing_save(page, path):
             raise OSError('disk full')
 
         # Enough pages to exhaust both the savers and the pages allowed in memory
@@ -126,9 +122,9 @@ class TestPageMaker(unittest.TestCase):
         card.copies = 60
 
         async def run():
-            await asyncio.wait_for(page_maker.create_pages(Layout.from_options(self.options), [card // None]), timeout=30)
+            await asyncio.wait_for(page_maker.create_pages(Layout.from_options(self.options), [card // None], self.page_path), timeout=30)
 
-        with patch.object(page_maker, 'save_pages', failing_save):
+        with patch.object(page_maker, 'save_page', failing_save):
             with self.assertRaisesRegex(OSError, 'disk full'):
                 asyncio.run(run())
 

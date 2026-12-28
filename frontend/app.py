@@ -1,11 +1,13 @@
 from flask import Flask, render_template, request, send_file
 from livereload import Server
-import src.params as params
 import argparse
+from pathlib import Path
 from src.cli import create_parser, parse_options
+from src.core import build_pages, read_project
+from src.exceptions import PageMakerException
 
-import src.main
 import io
+import tempfile
 import zipfile
 
 app = Flask(__name__)
@@ -89,17 +91,20 @@ def index():
 
         try:
             # Exits on invalid combinations of options, which would otherwise stop the server
-            parse_options(args)
+            options = parse_options(args)
         except SystemExit:
             return 'Invalid combination of options. Note that .pdf output is only available for A4.', 400
 
-        src.main.main(xml, argv=args) 
-
         buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, 'w') as z:
-            for file in params.PAGE_PATH.iterdir():
-                with open(file, 'rb') as f:
-                    z.writestr(file.name, f.read())
+        with tempfile.TemporaryDirectory() as output_dir:
+            try:
+                pages = build_pages(read_project(xml), options, Path(output_dir))
+            except PageMakerException as e:
+                return str(e), 400, {'Content-Type': 'text/plain'}
+
+            with zipfile.ZipFile(buffer, 'w') as z:
+                for page in pages:
+                    z.write(page, page.name)
         buffer.seek(0)
 
         return send_file(

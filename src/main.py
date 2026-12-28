@@ -1,12 +1,12 @@
-from src.cli import parse_options
-from src.card_maker import create_cards
-from src.page_maker import page_maker
-from src.exceptions import PageMakerException
-
+import logging
 import sys
 
-import src.params as params
 import src.helpers as helpers
+import src.params as params
+from src.card_maker import remove_old_images
+from src.cli import ask_custom_image_pairs, parse_options
+from src.core import build_pages, read_project
+from src.exceptions import PageMakerException
 
 '''
 A Python script for placing Magic: The Gathering card images onto printable pages.
@@ -31,17 +31,20 @@ Typical use case:
 '''
 
 def main(xml=None, argv=None):
-    # Get command-line arguments
+    logging.basicConfig(level=logging.WARNING, format='%(message)s', stream=sys.stdout)
+    logging.getLogger('src').setLevel(logging.INFO)
+
     options = parse_options(argv)
+    project = read_project(params.XML_PATH / 'cards.xml' if xml is None else xml)
 
-    # Clear out old pages from PAGE_PATH
+    # Clear out pages and images from previous runs, except images that are needed again
     helpers.clear_folder(params.PAGE_PATH)
+    remove_old_images(exceptions=project.cards)
 
-    # Create double-sided card objects 
-    cards = create_cards(options, xml=xml)
+    custom_images = helpers.get_all_images_from_folder(params.CUSTOM_IMAGE_PATH)
+    custom_image_pairs = ask_custom_image_pairs(custom_images, project.fronts)
 
-    # Create and save pages to PAGE_PATH
-    page_maker(options, cards)
+    build_pages(project, options, params.PAGE_PATH, custom_image_pairs, show_progress=True)
 
 if __name__ == '__main__':
     try:

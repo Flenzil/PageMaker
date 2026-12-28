@@ -1,5 +1,6 @@
 import fpdf
 import asyncio
+import logging
 
 from collections import Counter
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Callable
 import src.params as params
 import src.helpers as helpers
 
+logger = logging.getLogger(__name__)
 
 '''
 Organises DoubleSidedCard objects from src.card_maker onto pages using Page objects. 
@@ -29,7 +31,7 @@ async def add_card_to_page(card: DoubleSidedCard, page: Page) -> None:
         card (DoubleSidedCard): Object containing card information
         page (Page): Object containing card images
     '''
-    print(f'Adding {card}')
+    logger.info('Adding %s', card)
 
     for side in (card.front, card.back):
         if side is not None:
@@ -109,51 +111,48 @@ def place_backs_at_end(page_path: Path) -> tuple[bool, int]:
     return is_back, number
 
 
-def save_pages_as_pdf(width: int, height: int, collate: bool) -> None:
+def save_pages_as_pdf(pages: list[Path], pdf_path: Path, width: int, height: int) -> None:
     '''
-    Save pages from images found in PAGE_PATH into a single pdf named cards.pdf
+    Save page images into a single pdf
 
     Args:
-        width: width each in pdf in mm
-        height: height each in pdf in mm
+        pages (list[Path]): Page images, in order
+        pdf_path (Path): Where to save the pdf
+        width (int): width of each page in pdf in mm
+        height (int): height of each page in pdf in mm
     '''
     pdf = fpdf.FPDF(format=(width, height))
-    pages = params.PAGE_PATH.iterdir()
-    if collate:
-        pages = sorted(pages, key=sort_pages_numerically)
-    else:
-        pages = sorted(pages, key=place_backs_at_end)
 
     for page in pages:
         pdf.add_page()
         pdf.image(str(page), x=0, y=0, w=width, h=height)
-        
-    pdf.output(str(params.PAGE_PATH / 'cards.pdf'))
+
+    pdf.output(str(pdf_path))
 
 
-async def save_pages(page: Page, name: str) -> None:
-    '''Asynchronously save pages with naming: (name).jpg or (name)_back.jpg'''
-    await asyncio.to_thread(page.save_page, params.PAGE_PATH / f'{name}.jpg')
+async def save_page(page: Page, path: Path) -> list[Path]:
+    '''Asynchronously save page to path, and its back side (if any) to (name)_back.jpg'''
+    return await asyncio.to_thread(page.save_page, path)
 
 
-async def page_saver(queue: asyncio.Queue) -> None:
+async def page_saver(queue: asyncio.Queue, output_dir: Path, saved_pages: list[Path]) -> None:
     '''
-    Saves pages to disk. Worker consumes pages from queue
+    Saves pages to output_dir and adds their paths to saved_pages. Worker consumes pages from queue
     '''
     while True:
         page, name, page_sem = await queue.get()
         if page is None:
             break
         try:
-            await save_pages(page, name)
+            saved_pages += await save_page(page, output_dir / f'{name}.jpg')
         finally:
             page_sem.release()
             queue.task_done()
 
 
-def create_workers(queue: asyncio.Queue, worker_coroutine: Callable, number_of_workers: int) -> list[asyncio.Task]:
-    '''Create list of workers using worker_coroutine to consume from queue.'''
-    workers = [asyncio.create_task(worker_coroutine(queue)) for _ in range(number_of_workers)]
+def create_workers(worker_coroutine: Callable, number_of_workers: int, *args) -> list[asyncio.Task]:
+    '''Create list of workers, each running worker_coroutine with args.'''
+    workers = [asyncio.create_task(worker_coroutine(*args)) for _ in range(number_of_workers)]
     return workers
 
 
@@ -181,19 +180,24 @@ def count_pages_with_backs(cards: list[DoubleSidedCard], layout: Layout) -> int:
     return helpers.ceiling_divide(cards_with_backs, columns * rows)
 
 
-async def create_pages(layout: Layout, cards: list[DoubleSidedCard]) -> None:
+async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir: Path) -> list[Path]:
     '''Creates pages and asynchronously populates them with card images, then saves them as a jpg
     using a producer-consumer system. 
 
     Args:
         layout (Layout): Sizes of the page and the cards on it
         cards (list of Card): list of Card objects
+        output_dir (Path): Folder to save the pages to
+
+    Returns:
+        (list[Path]): Saved pages, in no particular order
     '''
     pages_with_backs = count_pages_with_backs(cards, layout)
 
     # Create queue and workers for saving pages
     save_queue = asyncio.Queue()
-    savers = create_workers(save_queue, page_saver, params.number_of_saving_workers)
+    saved_pages = []
+    savers = create_workers(page_saver, params.number_of_saving_workers, save_queue, output_dir, saved_pages)
 
     page_sem = asyncio.Semaphore(params.max_pages_in_memory)
 
@@ -214,16 +218,30 @@ async def create_pages(layout: Layout, cards: list[DoubleSidedCard]) -> None:
     finally:
         await shut_down_workers([filler, *savers])
 
+    return saved_pages
 
-def page_maker(options: Options, cards: list[DoubleSidedCard]) -> None:
-    '''Entry point for page_maker'''
+
+def make_pages(options: Options, cards: list[DoubleSidedCard], output_dir: Path) -> list[Path]:
+    '''
+    Place cards onto pages and save them to output_dir.
+
+    Returns:
+        (list[Path]): Pages in printing order, followed by the .pdf if options.save_as_pdf is set
+    '''
+    output_dir.mkdir(parents=True, exist_ok=True)
+
     layout = Layout.from_options(options)
-    asyncio.run(create_pages(layout, cards))
+    pages = asyncio.run(create_pages(layout, cards, output_dir))
+    pages.sort(key=sort_pages_numerically if options.collate_back_pages else place_backs_at_end)
 
-    # Optionally save images as .pdf
-    if options.save_as_pdf:
-        save_pages_as_pdf(
-            width=round(helpers.convert_pixels_to_mm(layout.card_width, layout.page_width)),
-            height=round(helpers.convert_pixels_to_mm(layout.card_width, layout.page_height)),
-            collate=options.collate_back_pages
-        )
+    if not options.save_as_pdf:
+        return pages
+
+    pdf_path = output_dir / 'cards.pdf'
+    save_pages_as_pdf(
+        pages,
+        pdf_path,
+        width=round(helpers.convert_pixels_to_mm(layout.card_width, layout.page_width)),
+        height=round(helpers.convert_pixels_to_mm(layout.card_width, layout.page_height))
+    )
+    return [*pages, pdf_path]

@@ -4,7 +4,6 @@ import src.card_maker
 from src.card import Card
 from src.exceptions import InvalidProjectException
 from tests.mock_xmls import MockXMLs
-from unittest.mock import MagicMock, patch
 
 class TestGetCardsInfoFromXML(unittest.TestCase):
     def test_2_fronts_1_back_generic_back(self):
@@ -42,7 +41,7 @@ class TestCreateCustomCards(unittest.TestCase):
         self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', has_bleed=True, image_path=Path('sol.png'))
 
     def test_custom_back_on_mpcfill_front(self):
-        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'1234abcd': 'my_back.png'}, [self.front])
+        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'1234abcd': 'my_back.png'}, [self.front], Path('custom'))
 
         self.assertEqual(extra_fronts, [])
         self.assertEqual(len(extra_backs), 1)
@@ -50,7 +49,7 @@ class TestCreateCustomCards(unittest.TestCase):
         self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
 
     def test_custom_front_and_back(self):
-        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'my_front.png': 'my_back.png'}, [self.front])
+        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'my_front.png': 'my_back.png'}, [self.front], Path('custom'))
 
         self.assertEqual(extra_fronts[0].image_path.name, 'my_front.png')
         self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
@@ -58,26 +57,18 @@ class TestCreateCustomCards(unittest.TestCase):
         self.assertNotEqual(extra_fronts[0].id, extra_backs[0].id)
 
     def test_custom_front_without_back(self):
-        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'a.png': None, 'b.png': None}, [self.front])
+        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'a.png': None, 'b.png': None}, [self.front], Path('custom'))
 
         self.assertEqual([card.name for card in extra_fronts], ['a.png', 'b.png'])
         self.assertTrue(all(card.is_custom and not card.has_bleed for card in extra_fronts))
         self.assertNotEqual(extra_fronts[0].slots, extra_fronts[1].slots)
         self.assertEqual(extra_backs, [])
 
-    def test_custom_back_replaces_existing_back(self):
-        existing_back = Card(copies=2, slots=['1', '2'], name='Old', id='old', has_bleed=True, image_path=Path('old.png'))
-        custom_back = Card(copies=2, slots=['1', '2'], name='New', id='x', has_bleed=False, image_path=Path('new.png'))
-
-        with patch.multiple(
-            'src.card_maker',
-            get_cards_info_from_xml=lambda xml: ([self.front], [existing_back], existing_back),
-            remove_old_images=lambda exceptions: None,
-            add_extra_images=lambda cards: ([], [custom_back]),
-        ), patch('src.card_maker.assign_image_paths_to_cards'), patch('src.get_images.get_card_images'):
-            cards = src.card_maker.create_cards(MagicMock(use_generic_card_backs=False), xml='unused')
-
-        self.assertIs(cards[0].back, custom_back)
+    def test_path_instead_of_file_name(self):
+        for image_name in ('../secret.png', '/etc/secret.png', '', '..'):
+            with self.subTest(image_name=image_name):
+                with self.assertRaises(InvalidProjectException):
+                    src.card_maker.create_custom_cards({image_name: None}, [], Path('custom'))
 
 
 class TestCombineFrontAndBacks(unittest.TestCase):

@@ -1,6 +1,9 @@
 import argparse
 
+import questionary
+
 import src.params as params
+from src.card import Card
 from src.exceptions import InvalidOptionsException
 from src.options import Options
 
@@ -53,3 +56,49 @@ def parse_options(argv: list[str]|None = None) -> Options:
         print('WARNING: --always-use-bleed is set but bleed is 0. Consider using --never-use-bleed.')
 
     return options
+
+
+def ask_custom_image_pairs(extra_images: list[str], cards: list[Card]) -> dict[str, str|None]:
+    '''Prompt user to assign images that don't have an id to be
+    added or added as a back to another card.
+
+    Args:
+        extra_images list(str): list of images that don't have an id
+        cards (list[Card]): list of Card objects
+
+    Returns:
+        (dict[str, str|None]): Maps each front to its back, see create_custom_cards
+    '''
+    image_pairs = {}
+    for image in extra_images:
+        if image in image_pairs:
+            #Image has been chosen as front face of a previous image
+            continue
+
+        add_to_page = questionary.select(f'Would you like to add {image} as a front face or a back face?',
+                choices=['front', 'back']).unsafe_ask()
+
+        if add_to_page == 'front':
+            image_pairs[image] = None
+
+        elif add_to_page == 'back':
+            card_name_map = {card.name:card for card in cards}
+            choices = []
+            for card_name in card_name_map:
+                if card_name not in image_pairs:
+                    choices.append(card_name)
+
+            for other_image in extra_images:
+                if other_image not in image_pairs.values() and other_image != image:
+                    if image_pairs.get(other_image) is None:
+                        choices.append(other_image)
+
+            front_image = questionary.select(f'Which card would you like to add {image} to the back of?',
+                    choices=sorted(choices)).unsafe_ask()
+            
+            try:
+                image_pairs[card_name_map[front_image].id] = image
+            except KeyError:
+                image_pairs[front_image] = image
+
+    return image_pairs

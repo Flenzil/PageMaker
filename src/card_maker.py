@@ -1,48 +1,44 @@
-import questionary
-
 from src.card import Card, DoubleSidedCard
 from src.exceptions import InvalidProjectException
 from src.card_parser import CardParser
-from src.options import Options
 from dataclasses import replace
 from pathlib import Path
-import src.get_images as get_images
 import xml.etree.ElementTree as ET
 
 import src.params as params
-import src.helpers as helpers
 
 '''
-Extracts card information from supplied XML file from XML_PATH and creates a list of DoubleSidedCard
-objects, containing card information. 
-
-Finds any images present in CUSTOM_IMAGE_PATH and prompts the user as to whether they would like
-to add those card images to the project as front side cards or back side cards.
-
-Calls get_images to fetch card images from disk or download images from Google Drive.
+Extracts card information from the xml file of an MPCFill project, creates cards from the user's own
+images and combines front and back sides into DoubleSidedCard objects.
 '''
 
-def create_custom_card(image_name: str, slots: list[str]) -> Card:
-    '''Create one side of a card from an image in CUSTOM_IMAGE_PATH. These are assumed to have no bleed.'''
+def create_custom_card(image_name: str, slots: list[str], image_dir: Path) -> Card:
+    '''Create one side of a card from an image in image_dir. These are assumed to have no bleed.'''
+    if image_name in ('', '.', '..') or Path(image_name).name != image_name:
+        raise InvalidProjectException(f'Custom image must be a file name, not a path: {image_name}')
+
     return Card(
         copies=len(slots),
         slots=slots,
         name=image_name,
         id=f'custom:{image_name}',
         has_bleed=False,
-        image_path=params.CUSTOM_IMAGE_PATH / image_name,
+        image_path=image_dir / image_name,
         is_custom=True
     )
 
 
-def create_custom_cards(image_pairs: dict[str, str|None], cards: list[Card]) -> tuple[list[Card], list[Card]]:
+def create_custom_cards(
+    image_pairs: dict[str, str|None], cards: list[Card], image_dir: Path
+) -> tuple[list[Card], list[Card]]:
     '''
-    Create cards from images in CUSTOM_IMAGE_PATH.
+    Create cards from the user's own images.
 
     Args:
         image_pairs (dict[str, str|None]): Maps each front to the image to use for its back, or to None
                                            for no back. Fronts are either an image or the id of one of cards.
         cards (list[Card]): Front sides of the cards that are already in the project
+        image_dir (Path): Folder containing the images
 
     Returns:
         (list[Card]): Extra front sides
@@ -57,64 +53,12 @@ def create_custom_cards(image_pairs: dict[str, str|None], cards: list[Card]) -> 
             slots = cards_by_id[front].slots
         else:
             slots = [f'custom:{number}']
-            fronts.append(create_custom_card(front, slots))
+            fronts.append(create_custom_card(front, slots, image_dir))
 
         if back is not None:
-            backs.append(create_custom_card(back, slots))
+            backs.append(create_custom_card(back, slots, image_dir))
 
     return fronts, backs
-
-
-def add_image_to_page_prompt(extra_images: list[str], cards: list[Card]) -> dict[str, str|None]:
-    '''Prompt user to assign images that don't have an id to be
-    added or added as a back to another card.
-
-    Args:
-        extra_images list(str): list of images that don't have an id
-        cards (list[Card]): list of Card objects
-    '''
-    image_pairs = {}
-    for image in extra_images:
-        if image in image_pairs:
-            #Image has been chosen as front face of a previous image
-            continue
-
-        add_to_page = questionary.select(f'Would you like to add {image} as a front face or a back face?',
-                choices=['front', 'back']).ask()
-
-        if add_to_page == 'front':
-            image_pairs[image] = None
-
-        elif add_to_page == 'back':
-            card_name_map = {card.name:card for card in cards}
-            choices = []
-            for card_name in card_name_map:
-                if card_name not in image_pairs:
-                    choices.append(card_name)
-
-            for other_image in extra_images:
-                if other_image not in image_pairs.values() and other_image != image:
-                    if image_pairs.get(other_image) is None:
-                        choices.append(other_image)
-
-            front_image = questionary.select(f'Which card would you like to add {image} to the back of?',
-                    choices=sorted(choices)).ask()
-            
-            try:
-                image_pairs[card_name_map[front_image].id] = image
-            except KeyError:
-                image_pairs[front_image] = image
-
-    return image_pairs
-
-
-def add_extra_images(cards: list[Card]) -> tuple[list[Card], list[Card]]:
-    '''Ask how to use any images found in CUSTOM_IMAGE_PATH and create cards from them.'''
-    extra_images = helpers.get_all_images_from_folder(params.CUSTOM_IMAGE_PATH)
-    if not extra_images:
-        return [], []
-
-    return create_custom_cards(add_image_to_page_prompt(extra_images, cards), cards)
 
 
 def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
@@ -225,50 +169,3 @@ def combine_front_and_backs(fronts: list[Card], backs: list[Card], generic_back:
             cards.append(card)
 
     return cards
-
-
-def create_cards(options: Options, xml = None) -> list[DoubleSidedCard]:
-    '''
-    Entry point for create_cards.
-
-    Finds card information from .xml file and creates a list of Card objects
-    from it.
-
-    Args:
-        options (Options): How the pages are to be made.
-
-    Returns:
-        list[Card]: List of Card objects, each representing a unique card.
-    '''
-
-    if xml is None:
-        xml_file = open(params.XML_PATH / 'cards.xml') 
-    else: 
-        xml_file = xml
-    # Transform card data from xml elements to Card objects
-    fronts, backs, generic_back = get_cards_info_from_xml(xml_file)
-
-    # Remove images from a previous run except those that are shared with this run
-    remove_old_images(exceptions=fronts+backs+[generic_back])
-
-    # Load in cards from CUSTOM_IMAGE_PATH
-    extra_fronts, extra_backs = add_extra_images(fronts)
-
-    fronts = fronts + extra_fronts
-    # Custom backs come first so that they replace any existing back for the same slots
-    backs = extra_backs + backs
-
-    # Asynchronously find card images - downloading if necessary.
-    image_paths = get_images.get_card_images(fronts + backs + [generic_back])
-
-    # Add image paths to the Card objects
-    assign_image_paths_to_cards(fronts + backs + [generic_back], image_paths)
-
-    # Transform fronts and backs into single card objects
-    if options.use_generic_card_backs:
-        cards = combine_front_and_backs(fronts, backs, generic_back=generic_back)
-    else:
-        cards = combine_front_and_backs(fronts, backs, generic_back=None)
-
-    #Place all cards with backs first, minimising the number of 2-sided pages.
-    return sorted(cards, key=lambda x: x.back is not None, reverse=True)

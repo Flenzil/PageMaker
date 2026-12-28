@@ -308,8 +308,9 @@ class Page():
             self.is_full = True
 
 
-    def save_page(self, filename: Path) -> None:
-        ''' Save page to disk and then clear the image data to save memory'''
+    def save_page(self, filename: Path) -> list[Path]:
+        '''Save page, and its back side if it has one, then clear the image data to save memory. Returns saved files.'''
+        saved = [filename]
         dpi = helpers.get_dpi(self.layout.card_width)
 
         if self.page is not None:
@@ -331,8 +332,11 @@ class Page():
             if self.back is not None:
                 self.back = self.adjust_brightness(self.back)
 
+                back_filename = filename.with_name(f'{filename.stem}_back{filename.suffix}')
+                saved.append(back_filename)
+
                 self.back.save(
-                    f"{filename.parent / filename.stem}_back{filename.suffix}",
+                    back_filename,
                     quality=params.jpeg_quality,
                     dpi=(dpi, dpi),
                     subsampling=0,
@@ -343,4 +347,4 @@ class Page():
             else: 
                 raise Exception("Page back image is blank!")
 
-        
+        return saved

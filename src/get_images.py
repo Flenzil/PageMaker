@@ -5,6 +5,7 @@ import io
 import os
 import re
 import base64
+import logging
 
 from PIL import Image
 from pathlib import Path
@@ -15,6 +16,8 @@ from src.card import Card
 import src.params as params
 import src.helpers as helpers
 import src.exceptions as exceptions
+
+logger = logging.getLogger(__name__)
 
 '''
 This module provides asynchronous utilities for fetching and caching images
@@ -145,7 +148,7 @@ async def handle_quota_exceeded_response(session:aiohttp.ClientSession, card: Ca
         (bytearray): Image pixel data
     '''
 
-    print(f'Download failed for {card}. Falling back to (slower) alternative method.')
+    logger.warning('Download failed for %s. Falling back to (slower) alternative method.', card)
 
     url_base = 'https://script.google.com/macros/s/AKfycbw8laScKBfxda2Wb0g63gkYDBdy8NWNxINoC4xDOwnCQ3JMFdruam1MdmNmN4wI5k4/exec'
     url = f'{url_base}?id={card.id}'
@@ -338,7 +341,7 @@ def create_task(
     return [get_image_from_download_or_disk(session, semaphore, card, progress, task_id)]
 
 
-async def find_images(cards: list[Card]) -> list[dict[str, Path]]:
+async def find_images(cards: list[Card], show_progress: bool = False) -> list[dict[str, Path]]:
     '''
     Get images for each card, either by loading from IMAGE_PATH if it exists 
     and then asynchronously downloading and saving the image otherwise. 
@@ -349,6 +352,7 @@ async def find_images(cards: list[Card]) -> list[dict[str, Path]]:
 
     Args:
         cards (list of Card): list of objects containing card information.
+        show_progress (bool): Show progress bars. Only one call can do so at a time.
 
     Returns:
         (list[dict]): List of card ids mapped to the paths of their images
@@ -365,7 +369,7 @@ async def find_images(cards: list[Card]) -> list[dict[str, Path]]:
     semaphore = asyncio.Semaphore(params.max_simultaneous_downloads)
 
     async with aiohttp.ClientSession() as session:
-        with Progress(*progress_args, transient=True) as progress:
+        with Progress(*progress_args, transient=True, disable=not show_progress) as progress:
             tasks = []
             # Cards can share an image, only get it once
             unique_cards = list({card.id: card for card in cards}.values())
@@ -387,18 +391,19 @@ async def find_images(cards: list[Card]) -> list[dict[str, Path]]:
     return results
 
 
-def get_card_images(cards: list[Card]) -> dict[str, Path]:
+def get_card_images(cards: list[Card], show_progress: bool = False) -> dict[str, Path]:
     '''
     Entry point for script
 
     Args:
         cards (list[Card]): list of objects containing card data
+        show_progress (bool): Show progress bars in the terminal
 
     Returns:
         (dict[str, Path]): Mapping of card ID to path of card image
 
     '''
-    card_images = asyncio.run(find_images(cards))
+    card_images = asyncio.run(find_images(cards, show_progress))
     card_images_flattened = {name: img for d in card_images for name, img in d.items()}
 
     return card_images_flattened
