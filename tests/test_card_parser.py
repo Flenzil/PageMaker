@@ -1,5 +1,6 @@
 import unittest
 from src.card_parser import CardParser
+from src.exceptions import InvalidProjectException
 from pathlib import Path
 import src.params as params
 import tests.mock_xmls as mock_xmls
@@ -11,6 +12,13 @@ class TestCardParser(unittest.TestCase):
 
     def test_get_id(self):
         self.assertEqual(CardParser(self.test_xml).get_id(), "1234abcd")
+
+    def test_invalid_id(self):
+        for id in ('../../evil', 'a/b', '', 'a b'):
+            with self.subTest(id=id):
+                self.test_xml.find('id').text = id
+                with self.assertRaises(InvalidProjectException):
+                    CardParser(self.test_xml).extract_card()
 
     def test_get_name(self):
         self.assertEqual(CardParser(self.test_xml).get_name(), "Sol Ring")

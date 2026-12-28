@@ -2,6 +2,7 @@ from src.card import Card
 from src.exceptions import InvalidProjectException
 from pathlib import Path
 
+import re
 import xml.etree.ElementTree as ET
 
 import src.params as params
@@ -30,6 +31,9 @@ class CardParser:
         id = self.card_xml.findtext("id")
         if id is None:
             raise InvalidProjectException(f"ID missing from {self.get_name()}")
+        # Used as part of a file name, so must not contain a path
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', id):
+            raise InvalidProjectException(f"Invalid ID for {self.get_name()}: {id}")
         return id
 
     def get_name(self) -> str:

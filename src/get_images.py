@@ -4,6 +4,7 @@ import aiofiles
 import io
 import os
 import re
+import uuid
 import base64
 import logging
 
@@ -295,9 +296,10 @@ async def download_image(session: aiohttp.ClientSession, card: Card, progress: P
 async def save_image(image: bytearray, card: Card) -> None:
     '''
     Asynchronously save image to IMAGE_PATH. Written to a temporary file first so that
-    an interrupted save never leaves behind a partial image that looks complete.
+    an interrupted save never leaves behind a partial image that looks complete. Its name
+    is unique in case the same image is being downloaded by another run.
     '''
-    temp_path = card.image_path.with_name(f'{card.image_path.name}.part')
+    temp_path = card.image_path.with_name(f'{uuid.uuid4().hex}.part')
 
     async with aiofiles.open(temp_path, 'wb') as f:
         await f.write(image)
