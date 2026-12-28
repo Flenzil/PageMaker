@@ -63,5 +63,24 @@ class TestPageMaker(unittest.TestCase):
                 asyncio.run(run())
 
 
+class TestPageOrder(unittest.TestCase):
+    pages = [Path(f'{name}.jpg') for name in ('10_back', '2_back', '10', '1_back', '2', '1')]
+
+    def sorted_names(self, key):
+        return [page.stem for page in sorted(self.pages, key=key)]
+
+    def test_collated(self):
+        self.assertEqual(
+            self.sorted_names(page_maker.sort_pages_numerically),
+            ['1', '1_back', '2', '2_back', '10', '10_back']
+        )
+
+    def test_backs_at_end(self):
+        self.assertEqual(
+            self.sorted_names(page_maker.place_backs_at_end),
+            ['1', '2', '10', '1_back', '2_back', '10_back']
+        )
+
+
 if __name__ == '__main__':
     unittest.main()

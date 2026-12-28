@@ -2,6 +2,7 @@ import fpdf
 import asyncio
 
 from collections import Counter
+from pathlib import Path
 from src.page import Page 
 from src.card import DoubleSidedCard
 from src.cli_args_manager import CLIArgs
@@ -97,17 +98,21 @@ async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyn
         save_queue.put_nowait((page, str(current_page), page_sem))
 
 
-def sort_pages_numerically(page_name):
-    if str(page_name.stem).endswith('_back'):
-        return int(page_name.stem[:-5])
-    else:
-        return int(page_name.stem)
+def parse_page_name(page_path: Path) -> tuple[int, bool]:
+    '''Get page number and whether it is a back page from (number).jpg or (number)_back.jpg'''
+    number, _, suffix = page_path.stem.partition('_')
+    return int(number), suffix == 'back'
 
-def place_backs_at_end(page_name):
-    if str(page_name.stem).endswith('_back'):
-        return 1000
-    else:
-        return int(page_name.stem)
+
+def sort_pages_numerically(page_path: Path) -> tuple[int, bool]:
+    '''Sort key placing each back page directly after its front page'''
+    return parse_page_name(page_path)
+
+
+def place_backs_at_end(page_path: Path) -> tuple[bool, int]:
+    '''Sort key placing all back pages, in order, after all front pages'''
+    number, is_back = parse_page_name(page_path)
+    return is_back, number
 
 
 def save_pages_as_pdf(width: int, height: int, collate: bool) -> None:
