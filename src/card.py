@@ -45,6 +45,25 @@ class Card:
         return DoubleSidedCard(front=self, back=other)
 
 
+@dataclass(frozen=True)
+class CustomImage:
+    '''
+    One of the user's own images, to add to a project
+
+    Attributes:
+        file_name (str):    Name of the file, without its folder.
+        back_of (str|None): Which card to use it as the back of, replacing any back it already has: the id
+                            of a card in the project or the file_name of another custom image. None makes
+                            it the front of a new card.
+        copies (int):       Number of copies of a new card. Backs have as many as their front.
+        has_bleed (bool):   True if the image has the usual 1/8" of bleed around the card, see guess_bleed.
+    '''
+    file_name: str
+    back_of: str|None = None
+    copies: int = 1
+    has_bleed: bool = False
+
+
 class DoubleSidedCard:
     '''
     Represents a physical card with front and an optional back, encapsulating both sides into a single

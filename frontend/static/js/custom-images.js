@@ -1,4 +1,4 @@
-import { request, setCustomImagePairs, showError } from "./api.js";
+import { request, setCustomImages, showError } from "./api.js";
 
 const list = document.getElementById("custom-image-list");
 const template = document.getElementById("custom-image-template");
@@ -9,6 +9,8 @@ const dropDetails = document.getElementById("image-drop-details");
 // label:  its original file name
 // url:    to show it with
 // backOf: id of a card in the deck or name of another custom image, or null if it is a new card
+// copies: only used for new cards, as backs have as many as their front
+// hasBleed: whether there is extra artwork around the card
 let images = [];
 let deckCards = [];
 let adding = 0;
@@ -28,25 +30,17 @@ function possibleFronts(image) {
   return [...deckCards, ...customFronts].filter(({ id }) => !taken.has(id));
 }
 
+// Returns whether anything had to change
 function removeInvalidChoices() {
+  let changed = false;
   // Such as when a different deck is chosen, or the front is removed or made into a back itself
   for (const image of images) {
     if (image.backOf !== null && !possibleFronts(image).some(({ id }) => id === image.backOf)) {
       image.backOf = null;
+      changed = true;
     }
   }
-}
-
-function getPairs() {
-  const pairs = {};
-  for (const { name, backOf } of images) {
-    if (backOf === null) {
-      pairs[name] ??= null;
-    } else {
-      pairs[backOf] = name;
-    }
-  }
-  return pairs;
+  return changed;
 }
 
 function createRow(image) {
@@ -57,7 +51,28 @@ function createRow(image) {
   name.textContent = image.label;
   name.title = image.label;
 
-  row.querySelector(".custom-image-use").textContent = image.backOf === null ? "" : "Back of";
+  row.querySelector(".custom-image-use span").textContent = image.backOf === null ? "" : "Back of";
+
+  const copies = row.querySelector(".custom-image-copies input");
+  copies.value = image.copies;
+  copies.parentElement.hidden = image.backOf !== null;
+  copies.addEventListener("input", () => {
+    // Keep the last number that was valid while typing
+    if (copies.value !== "" && copies.checkValidity()) {
+      image.copies = copies.valueAsNumber;
+      notify();
+    }
+  });
+  copies.addEventListener("change", () => {
+    copies.value = image.copies;
+  });
+
+  const bleed = row.querySelector("input[type=checkbox]");
+  bleed.checked = image.hasBleed;
+  bleed.addEventListener("change", () => {
+    image.hasBleed = bleed.checked;
+    notify();
+  });
 
   const select = row.querySelector("select");
   select.setAttribute("aria-label", `Use ${image.label} as`);
@@ -101,11 +116,23 @@ function draw() {
   dropDetails.hidden = images.length > 0 || adding > 0;
 }
 
+// Use changes that don't affect what can be chosen, so that the list doesn't need to be drawn again
+function notify() {
+  setCustomImages(
+    images.map(({ name, backOf, copies, hasBleed }) => ({
+      file_name: name,
+      back_of: backOf,
+      copies,
+      has_bleed: hasBleed,
+    })),
+  );
+  document.dispatchEvent(new Event("custom-images-changed"));
+}
+
 function update() {
   removeInvalidChoices();
-  setCustomImagePairs(getPairs());
   draw();
-  document.dispatchEvent(new Event("custom-images-changed"));
+  notify();
 }
 
 export function setDeckCards(cards) {
@@ -114,12 +141,10 @@ export function setDeckCards(cards) {
   }
 
   deckCards = cards;
-  const before = JSON.stringify(getPairs());
-  removeInvalidChoices();
-  if (JSON.stringify(getPairs()) === before) {
-    draw();
-  } else {
-    update();
+  const changed = removeInvalidChoices();
+  draw();
+  if (changed) {
+    notify();
   }
 }
 
@@ -132,8 +157,8 @@ export async function addImages(files) {
     try {
       const data = new FormData();
       data.append("image", file);
-      const { name } = await request("/custom-images", { method: "POST", body: data });
-      images.push({ name, label: file.name, url: URL.createObjectURL(file), backOf: null });
+      const { name, has_bleed: hasBleed } = await request("/custom-images", { method: "POST", body: data });
+      images.push({ name, label: file.name, url: URL.createObjectURL(file), backOf: null, copies: 1, hasBleed });
     } catch (error) {
       errors.push(error.message);
     }

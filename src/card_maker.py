@@ -1,8 +1,9 @@
-from src.card import Card, DoubleSidedCard
+from src.card import Card, CustomImage, DoubleSidedCard
 from src.exceptions import InvalidProjectException
 from src.card_parser import CardParser
 from dataclasses import replace
 from pathlib import Path
+from typing import Iterable
 import xml.etree.ElementTree as ET
 
 import src.params as params
@@ -12,31 +13,44 @@ Extracts card information from the xml file of an MPCFill project, creates cards
 images and combines front and back sides into DoubleSidedCard objects.
 '''
 
-def create_custom_card(image_name: str, slots: list[str], image_dir: Path) -> Card:
-    '''Create one side of a card from an image in image_dir. These are assumed to have no bleed.'''
-    if image_name in ('', '.', '..') or Path(image_name).name != image_name:
-        raise InvalidProjectException(f'Custom image must be a file name, not a path: {image_name}')
+def guess_bleed(width: int, height: int) -> bool:
+    '''
+    Guess whether an image has bleed from its size. The same amount on every side makes the shape of a card
+    a bit wider: from 1.40 times as high as it is wide without, to 1.36 with the usual 1/8" of bleed.
+    '''
+    ratio_with_bleed = (
+        (params.card_ratio * params.card_width_in_mm + 2 * params.mpcfill_bleed)
+        / (params.card_width_in_mm + 2 * params.mpcfill_bleed)
+    )
+    # Halfway between both, and as much on the other side. Anything else isn't the shape of a card
+    margin = (params.card_ratio - ratio_with_bleed) / 2
+    return abs(height / width - ratio_with_bleed) < margin
+
+
+def create_custom_card(image: CustomImage, slots: list[str], image_dir: Path) -> Card:
+    '''Create one side of a card from an image in image_dir.'''
+    if image.file_name in ('', '.', '..') or Path(image.file_name).name != image.file_name:
+        raise InvalidProjectException(f'Custom image must be a file name, not a path: {image.file_name}')
 
     return Card(
         copies=len(slots),
         slots=slots,
-        name=image_name,
-        id=f'custom:{image_name}',
-        has_bleed=False,
-        image_path=image_dir / image_name,
+        name=image.file_name,
+        id=f'custom:{image.file_name}',
+        has_bleed=image.has_bleed,
+        image_path=image_dir / image.file_name,
         is_custom=True
     )
 
 
 def create_custom_cards(
-    image_pairs: dict[str, str|None], cards: list[Card], image_dir: Path
+    images: Iterable[CustomImage], cards: list[Card], image_dir: Path
 ) -> tuple[list[Card], list[Card]]:
     '''
     Create cards from the user's own images.
 
     Args:
-        image_pairs (dict[str, str|None]): Maps each front to the image to use for its back, or to None
-                                           for no back. Fronts are either an image or the id of one of cards.
+        images (Iterable[CustomImage]): Images to use, and how
         cards (list[Card]): Front sides of the cards that are already in the project
         image_dir (Path): Folder containing the images
 
@@ -44,19 +58,22 @@ def create_custom_cards(
         (list[Card]): Extra front sides
         (list[Card]): Extra back sides, which share slots with their front side
     '''
-    cards_by_id = {card.id: card for card in cards}
+    images = list(images)
+    slots_by_front = {card.id: card.slots for card in cards}
     fronts = []
     backs = []
 
-    for number, (front, back) in enumerate(image_pairs.items()):
-        if front in cards_by_id:
-            slots = cards_by_id[front].slots
-        else:
-            slots = [f'custom:{number}']
-            fronts.append(create_custom_card(front, slots, image_dir))
+    for number, image in enumerate(images):
+        if image.back_of is None:
+            slots = [f'custom:{number}:{copy}' for copy in range(image.copies)]
+            slots_by_front[image.file_name] = slots
+            fronts.append(create_custom_card(image, slots, image_dir))
 
-        if back is not None:
-            backs.append(create_custom_card(back, slots, image_dir))
+    for image in images:
+        if image.back_of is not None:
+            if image.back_of not in slots_by_front:
+                raise InvalidProjectException(f'There is no card to use {image.file_name} as the back of.')
+            backs.append(create_custom_card(image, slots_by_front[image.back_of], image_dir))
 
     return fronts, backs
 

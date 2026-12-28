@@ -1,12 +1,12 @@
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable, Iterable
 
 import src.card_maker as card_maker
 import src.get_images as get_images
 import src.params as params
-from src.card import Card
+from src.card import Card, CustomImage
 from src.options import Options
 from src.page_maker import make_pages
 
@@ -42,21 +42,17 @@ def read_project(xml_file) -> Project:
     return Project(fronts, backs, generic_back)
 
 
-def add_custom_images(
-    project: Project, image_pairs: Mapping[str, str|None], image_dir: Path|None = None
-) -> Project:
+def add_custom_images(project: Project, images: Iterable[CustomImage], image_dir: Path|None = None) -> Project:
     '''
-    Add the user's own images to a project as cards.
+    Add the user's own images to a project.
 
     Args:
         project (Project): Project to add to, which isn't changed
-        image_pairs (Mapping[str, str|None]): Maps each front to its back, or to None for no back. A front
-                           is either the file name of an image or the id of one of project.fronts, to give
-                           that card a new back.
+        images (Iterable[CustomImage]): Images to add, and how to use them
         image_dir (Path|None): Folder containing the images, CUSTOM_IMAGE_PATH if None
     '''
     fronts, backs = card_maker.create_custom_cards(
-        image_pairs, project.fronts, image_dir or params.CUSTOM_IMAGE_PATH
+        images, project.fronts, image_dir or params.CUSTOM_IMAGE_PATH
     )
     # Custom backs come first so that they replace any existing back for the same slots
     return Project(project.fronts + fronts, backs + project.backs, project.generic_back)
@@ -66,7 +62,7 @@ def build_pages(
     project: Project,
     options: Options,
     output_dir: Path,
-    custom_image_pairs: Mapping[str, str|None]|None = None,
+    custom_images: Iterable[CustomImage] = (),
     custom_image_dir: Path|None = None,
     show_progress: bool = False,
     on_progress: Callable[[str, int, int], None]|None = None
@@ -79,8 +75,7 @@ def build_pages(
         options (Options): How to make the pages
         output_dir (Path): Folder to save the pages to, created if needed. Use a different one for each
                            call that can happen at the same time.
-        custom_image_pairs (Mapping[str, str|None]|None): The user's own images to add as cards, see
-                           add_custom_images
+        custom_images (Iterable[CustomImage]): The user's own images to add as cards
         custom_image_dir (Path|None): Folder containing those images
         show_progress (bool): Show progress of downloads in the terminal
         on_progress (Callable): Called with 'images' or 'pages', how many of them are done, and the total
@@ -91,8 +86,7 @@ def build_pages(
     def progress_of(stage: str) -> Callable[[int, int], None]|None:
         return None if on_progress is None else partial(on_progress, stage)
 
-    if custom_image_pairs:
-        project = add_custom_images(project, custom_image_pairs, custom_image_dir)
+    project = add_custom_images(project, custom_images, custom_image_dir)
 
     generic_back = project.generic_back if options.use_generic_card_backs else None
 

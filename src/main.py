@@ -3,7 +3,7 @@ import sys
 
 import src.helpers as helpers
 import src.params as params
-from src.cli import ask_custom_image_pairs, parse_options
+from src.cli import ask_custom_images, parse_options
 from src.core import build_pages, read_project
 from src.exceptions import PageMakerException
 
@@ -39,10 +39,10 @@ def main(xml=None, argv=None):
     # Clear out pages from previous runs
     helpers.clear_folder(params.PAGE_PATH)
 
-    custom_images = helpers.get_all_images_from_folder(params.CUSTOM_IMAGE_PATH)
-    custom_image_pairs = ask_custom_image_pairs(custom_images, project.fronts)
+    image_names = helpers.get_all_images_from_folder(params.CUSTOM_IMAGE_PATH)
+    custom_images = ask_custom_images(image_names, project.fronts)
 
-    build_pages(project, options, params.PAGE_PATH, custom_image_pairs, show_progress=True)
+    build_pages(project, options, params.PAGE_PATH, custom_images, show_progress=True)
 
 if __name__ == '__main__':
     try:

@@ -96,18 +96,29 @@ class TestFrontend(unittest.TestCase):
         return self.client.post('/custom-images', data={'image': (io.BytesIO(data), 'mine.png')})
 
     def test_custom_images(self):
-        buffer = io.BytesIO()
-        Image.new('RGB', (300, 420), 'yellow').save(buffer, 'PNG')
-        front, back = (self.add_image(buffer.getvalue()).json['name'] for _ in range(2))
-        pairs = json.dumps({front: None, 'green': back})
+        added = []
+        for size in ((300, 420), (816, 1110)):
+            buffer = io.BytesIO()
+            Image.new('RGB', size, 'yellow').save(buffer, 'PNG')
+            added.append(self.add_image(buffer.getvalue()).json)
 
-        response = self.post('/preview', custom_images=pairs).json
-        self.assertEqual(response['deck']['cards'], 3)
+        front, back = added
+        self.assertEqual([image['has_bleed'] for image in added], [False, True])
+
+        images = json.dumps([
+            {'file_name': front['name'], 'back_of': None, 'copies': 4, 'has_bleed': False},
+            {'file_name': back['name'], 'back_of': 'green', 'copies': 1, 'has_bleed': True},
+        ])
+
+        response = self.post('/preview', custom_images=images).json
+        self.assertEqual(response['deck']['cards'], 6)
         self.assertEqual(len(response['deck']['fronts']), 2)
-        self.assertIn(f'custom:{front}', [card['id'] for card in response['pages'][0]['cards']])
-        self.assertIn(f'custom:{back}', [card['id'] for card in response['pages'][1]['cards']])
 
-        self.assertEqual(self.wait_for_job(custom_images=pairs)['stage'], 'done')
+        cards = [[card['id'] for card in page['cards']] for page in response['pages']]
+        self.assertEqual(cards[0].count(f"custom:{front['name']}"), 4)
+        self.assertEqual(cards[1].count(f"custom:{back['name']}"), 1)
+
+        self.assertEqual(self.wait_for_job(custom_images=images)['stage'], 'done')
 
     def test_unusable_custom_images(self):
         buffer = io.BytesIO()
@@ -118,9 +129,12 @@ class TestFrontend(unittest.TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn('mine.png', response.json['error'])
 
-        for pairs in ('[]', 'junk', '{"a.png": 1}', '{"../a.png": null}'):
-            with self.subTest(pairs=pairs):
-                self.assertEqual(self.post('/preview', custom_images=pairs).status_code, 400)
+        for images in (
+            'junk', '1', '["a.png"]', '[{}]', '[{"file_name": "../a.png"}]', '[{"file_name": "a.png", "copies": 0}]',
+            '[{"file_name": "a.png", "copies": 1000000}]', '[{"file_name": "a.png", "back_of": "missing"}]',
+        ):
+            with self.subTest(images=images):
+                self.assertEqual(self.post('/preview', custom_images=images).status_code, 400)
 
     def test_failed_job_gives_reason(self):
         with patch('frontend.jobs.build_pages', side_effect=OSError('secret detail')):

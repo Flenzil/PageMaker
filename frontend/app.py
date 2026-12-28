@@ -8,7 +8,7 @@ from werkzeug.exceptions import HTTPException
 
 from frontend.custom_images import CustomImages
 from frontend.jobs import Jobs
-from src.card import Card
+from src.card import Card, CustomImage
 from src.cli import create_parser
 from src.core import Project, add_custom_images, read_project
 from src.exceptions import InvalidOptionsException, InvalidProjectException, PageMakerException
@@ -19,6 +19,9 @@ app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 100 * 1000 ** 2
 jobs = Jobs()
 custom_images = CustomImages()
+
+# Of each custom image
+MAX_COPIES = 999
 
 SLIDERS = {
     'spacing': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
@@ -88,21 +91,31 @@ def get_options_from_form() -> Options:
     return Options(**options)
 
 
+def get_custom_images_from_form() -> list[CustomImage]:
+    try:
+        images = [CustomImage(**image) for image in json.loads(request.form.get('custom-images', '[]'))]
+        valid = all(
+            isinstance(image.file_name, str)
+            and isinstance(image.back_of, str|None)
+            and type(image.copies) is int and 1 <= image.copies <= MAX_COPIES
+            and type(image.has_bleed) is bool
+            for image in images
+        )
+    except (ValueError, TypeError):
+        valid = False
+
+    if not valid:
+        raise InvalidProjectException('Unable to understand how to use the custom images.')
+    return images
+
+
 def get_project_from_form() -> Project|None:
     '''The chosen deck with any custom images added, or None if no deck is chosen'''
     deck = request.files.get('deck')
     if deck is None:
         return None
 
-    try:
-        pairs = json.loads(request.form.get('custom-images', '{}'))
-        valid = isinstance(pairs, dict) and all(back is None or isinstance(back, str) for back in pairs.values())
-    except ValueError:
-        valid = False
-    if not valid:
-        raise InvalidProjectException('Unable to understand which custom images to use.')
-
-    return add_custom_images(read_project(deck), pairs, custom_images.path)
+    return add_custom_images(read_project(deck), get_custom_images_from_form(), custom_images.path)
 
 
 def example_project() -> Project:
@@ -127,7 +140,7 @@ def show_http_exception(e: HTTPException):
 
 @app.get('/')
 def index():
-    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()))
+    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()), max_copies=MAX_COPIES)
 
 
 @app.post('/preview')
@@ -152,7 +165,7 @@ def add_custom_image():
     if file is None:
         raise InvalidProjectException('No image was sent.')
 
-    return jsonify(name=custom_images.add(file.stream, file.filename)), 201
+    return jsonify(custom_images.add(file.stream, file.filename)), 201
 
 
 @app.post('/jobs')

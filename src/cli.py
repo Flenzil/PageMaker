@@ -3,7 +3,7 @@ import argparse
 import questionary
 
 import src.params as params
-from src.card import Card
+from src.card import Card, CustomImage
 from src.exceptions import InvalidOptionsException
 from src.options import Options
 
@@ -58,7 +58,7 @@ def parse_options(argv: list[str]|None = None) -> Options:
     return options
 
 
-def ask_custom_image_pairs(extra_images: list[str], cards: list[Card]) -> dict[str, str|None]:
+def ask_custom_images(extra_images: list[str], cards: list[Card]) -> list[CustomImage]:
     '''Prompt user to assign images that don't have an id to be
     added or added as a back to another card.
 
@@ -67,8 +67,9 @@ def ask_custom_image_pairs(extra_images: list[str], cards: list[Card]) -> dict[s
         cards (list[Card]): list of Card objects
 
     Returns:
-        (dict[str, str|None]): Maps each front to its back, see create_custom_cards
+        (list[CustomImage]): The images, and how to use them
     '''
+    # Maps the front of each card to its back, or to None for no back
     image_pairs = {}
     for image in extra_images:
         if image in image_pairs:
@@ -101,4 +102,11 @@ def ask_custom_image_pairs(extra_images: list[str], cards: list[Card]) -> dict[s
             except KeyError:
                 image_pairs[front_image] = image
 
-    return image_pairs
+    images = []
+    for front, back in image_pairs.items():
+        if front in extra_images:
+            images.append(CustomImage(front))
+        if back is not None:
+            images.append(CustomImage(back, back_of=front))
+
+    return images

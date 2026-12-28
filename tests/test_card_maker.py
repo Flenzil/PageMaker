@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 import src.card_maker
-from src.card import Card
+from src.card import Card, CustomImage
 from src.exceptions import InvalidProjectException
 from tests.mock_xmls import MockXMLs
 
@@ -40,35 +40,61 @@ class TestCreateCustomCards(unittest.TestCase):
     def setUp(self):
         self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', has_bleed=True, image_path=Path('sol.png'))
 
-    def test_custom_back_on_mpcfill_front(self):
-        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'1234abcd': 'my_back.png'}, [self.front], Path('custom'))
+    def create(self, *images):
+        return src.card_maker.create_custom_cards(images, [self.front], Path('custom'))
 
-        self.assertEqual(extra_fronts, [])
-        self.assertEqual(len(extra_backs), 1)
-        self.assertEqual(extra_backs[0].slots, ['1', '2'])
-        self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
+    def test_custom_back_on_mpcfill_front(self):
+        fronts, backs = self.create(CustomImage('my_back.png', back_of='1234abcd'))
+
+        self.assertEqual(fronts, [])
+        self.assertEqual(len(backs), 1)
+        self.assertEqual(backs[0].slots, ['1', '2'])
+        self.assertEqual(backs[0].image_path, Path('custom/my_back.png'))
 
     def test_custom_front_and_back(self):
-        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'my_front.png': 'my_back.png'}, [self.front], Path('custom'))
+        # The back comes first, as images can be given in any order
+        fronts, backs = self.create(
+            CustomImage('back.png', back_of='front.png'), CustomImage('front.png', copies=3, has_bleed=True)
+        )
 
-        self.assertEqual(extra_fronts[0].image_path.name, 'my_front.png')
-        self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
-        self.assertEqual(extra_fronts[0].slots, extra_backs[0].slots)
-        self.assertNotEqual(extra_fronts[0].id, extra_backs[0].id)
+        self.assertEqual((fronts[0].name, fronts[0].copies, fronts[0].has_bleed), ('front.png', 3, True))
+        self.assertEqual((backs[0].name, backs[0].copies, backs[0].has_bleed), ('back.png', 3, False))
+        self.assertEqual(fronts[0].slots, backs[0].slots)
+        self.assertNotEqual(fronts[0].id, backs[0].id)
 
-    def test_custom_front_without_back(self):
-        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'a.png': None, 'b.png': None}, [self.front], Path('custom'))
+    def test_custom_fronts_do_not_share_slots(self):
+        fronts, backs = self.create(CustomImage('a.png', copies=2), CustomImage('b.png'))
 
-        self.assertEqual([card.name for card in extra_fronts], ['a.png', 'b.png'])
-        self.assertTrue(all(card.is_custom and not card.has_bleed for card in extra_fronts))
-        self.assertNotEqual(extra_fronts[0].slots, extra_fronts[1].slots)
-        self.assertEqual(extra_backs, [])
+        self.assertTrue(all(card.is_custom for card in fronts))
+        self.assertEqual(len({slot for card in fronts for slot in card.slots}), 3)
+        self.assertEqual(backs, [])
+
+    def test_back_of_unknown_card(self):
+        with self.assertRaisesRegex(InvalidProjectException, 'back.png'):
+            self.create(CustomImage('back.png', back_of='missing'))
 
     def test_path_instead_of_file_name(self):
-        for image_name in ('../secret.png', '/etc/secret.png', '', '..'):
-            with self.subTest(image_name=image_name):
+        for name in ('../secret.png', '/etc/secret.png', '', '..'):
+            with self.subTest(name=name):
                 with self.assertRaises(InvalidProjectException):
-                    src.card_maker.create_custom_cards({image_name: None}, [], Path('custom'))
+                    self.create(CustomImage(name))
+
+
+class TestGuessBleed(unittest.TestCase):
+    def test_common_sizes(self):
+        for size, has_bleed in (
+            ((745, 1040), False),   # Scryfall
+            ((1500, 2100), False),
+            ((744, 1039), False),
+            ((816, 1110), True),    # MakePlayingCards
+            ((2176, 2960), True),   # MPCFill
+            ((3264, 4440), True),
+            ((690, 940), True),     # 3mm of bleed
+            ((1000, 1000), False),
+            ((1040, 745), False),
+        ):
+            with self.subTest(size=size):
+                self.assertEqual(src.card_maker.guess_bleed(*size), has_bleed)
 
 
 class TestCombineFrontAndBacks(unittest.TestCase):

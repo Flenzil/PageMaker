@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from src.card_maker import guess_bleed
 from src.exceptions import ImageException
 
 # How long images can be used for after adding them
@@ -23,7 +24,7 @@ class CustomImages:
         self.directory = tempfile.TemporaryDirectory(prefix='page_maker_images_')
         self.path = Path(self.directory.name)
 
-    def add(self, file, original_name: str) -> str:
+    def add(self, file, original_name: str) -> dict:
         '''
         Check and store an image.
 
@@ -32,7 +33,8 @@ class CustomImages:
             original_name (str): Only used to tell the user which image can't be used
 
         Returns:
-            (str): File name that it is stored as. Can't be guessed, so that it is only known to its owner.
+            (dict): name that it is stored as, which can't be guessed so that it is only known to its
+                    owner, and has_bleed, which is only likely to be right
         '''
         self.remove_old()
 
@@ -41,13 +43,14 @@ class CustomImages:
                 # Finds images that are damaged further on
                 image.load()
                 extension = EXTENSIONS[image.format]
+                has_bleed = guess_bleed(*image.size)
         except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as e:
             raise ImageException(f'{original_name} is not an image that can be used.') from e
 
         name = secrets.token_hex(16) + extension
         file.seek(0)
         (self.path / name).write_bytes(file.read())
-        return name
+        return {'name': name, 'has_bleed': has_bleed}
 
     def remove_old(self) -> None:
         for path in self.path.iterdir():

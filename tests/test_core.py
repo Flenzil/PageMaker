@@ -8,6 +8,7 @@ from unittest.mock import patch
 from PIL import Image
 
 import src.params as params
+from src.card import CustomImage
 from src.core import build_pages, read_project
 from src.exceptions import ImageException
 from src.options import Options
@@ -55,7 +56,7 @@ class TestBuildPages(unittest.TestCase):
 
     def test_custom_images(self):
         self.save_image(self.custom_dir / 'back.png', 'yellow')
-        pages = self.build(custom_image_pairs={'red': 'back.png'}, custom_image_dir=self.custom_dir)
+        pages = self.build(custom_images=[CustomImage('back.png', back_of='red')], custom_image_dir=self.custom_dir)
 
         with Image.open(pages[1]) as page:
             r, g, b = page.getpixel((int(page.width * 2.5 / 3), page.height // 6))
@@ -76,7 +77,7 @@ class TestBuildPages(unittest.TestCase):
 
     def test_missing_custom_image(self):
         with self.assertRaisesRegex(ImageException, 'nothing.png'):
-            self.build(custom_image_pairs={'nothing.png': None}, custom_image_dir=self.custom_dir)
+            self.build(custom_images=[CustomImage('nothing.png')], custom_image_dir=self.custom_dir)
 
     def test_builds_at_the_same_time(self):
         results = {}

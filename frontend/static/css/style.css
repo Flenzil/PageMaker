@@ -360,27 +360,53 @@ select {
   filter: var(--drop-shadow);
 }
 
-.custom-image-name {
+.custom-image-options {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2ch;
+}
+
+.custom-image-name {
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.custom-image label {
+.custom-image label:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 1ch;
-  max-width: 55%;
-}
-
-.custom-image-use {
   white-space: nowrap;
 }
 
-.custom-image select {
+.custom-image-use {
+  flex: 1 1 15ch;
   min-width: 0;
+}
+
+.custom-image-use span:empty {
+  display: none;
+}
+
+.custom-image select {
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-image input[type="number"] {
+  width: 6ch;
+  border: 2px solid black;
+  background-color: white;
+  color: black;
+  filter: var(--drop-shadow);
+}
+
+.custom-image input[type="number"]:invalid {
+  border-color: var(--error-colour);
 }
 
 .custom-image .chunky-button {
@@ -482,14 +508,5 @@ select {
   #custom-images {
     flex: none;
     max-height: 60vh;
-  }
-
-  .custom-image {
-    flex-wrap: wrap;
-  }
-
-  .custom-image label {
-    order: 1;
-    max-width: 100%;
   }
 }

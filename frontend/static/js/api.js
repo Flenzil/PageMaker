@@ -1,15 +1,15 @@
 // Talks to the server. The deck is kept here, as it can be dropped onto the page instead of
 // being chosen with the file input.
 let deck = null;
-let customImagePairs = {};
+let customImages = [];
 
 export function setDeck(file) {
   deck = file;
 }
 
-// Maps the front of each card with a custom image to its back, or to null for no back
-export function setCustomImagePairs(pairs) {
-  customImagePairs = pairs;
+// See CustomImage in src/card.py
+export function setCustomImages(images) {
+  customImages = images;
 }
 
 export function hasDeck() {
@@ -36,7 +36,7 @@ export function sendForm(url) {
   const data = new FormData(document.getElementById("input-form"));
   if (deck) {
     data.append("deck", deck, "deck.xml");
-    data.append("custom-images", JSON.stringify(customImagePairs));
+    data.append("custom-images", JSON.stringify(customImages));
   }
   return request(url, { method: "POST", body: data });
 }
