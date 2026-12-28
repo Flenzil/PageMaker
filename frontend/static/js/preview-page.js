@@ -127,10 +127,10 @@ function updateBrightness() {
 
 const COUNTS = {
   cards: ["card", "cards"],
-  different: ["different", "different"],
+  unique: ["unique", "unique"],
   with_backs: ["with a back", "with backs"],
   sheets: ["page", "pages"],
-  spaces: ["space left", "spaces left"],
+  until_new_page: ["until new page", "until new page"],
 };
 
 function showSummary(deck) {

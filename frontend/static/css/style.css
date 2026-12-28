@@ -633,12 +633,42 @@ input[type="range"]::-moz-range-thumb {
   }
 
   /* Takes the place of the details */
-  #controls:not(.has-images) #deck-summary {
+  #deck-summary {
     display: flex;
+  }
+
+  #controls:not(.has-images) #deck-summary {
     margin-top: 6px;
   }
 
-  #controls:not(.has-images) #deck-details:has(+ #deck-summary:not([hidden])) {
+  /* In a single row, which leaves more space for the images */
+  .has-images #deck-drop:has(#deck-summary:not([hidden])) {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding: 6px 0 6px 14px;
+  }
+
+  .has-images #deck-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .has-images #deck-summary {
+    flex-shrink: 0;
+  }
+
+  .has-images #deck-summary > span {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .has-images #deck-summary b {
+    font-size: 20px;
+  }
+
+  #deck-details:has(+ #deck-summary:not([hidden])) {
     display: none;
   }
 
