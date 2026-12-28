@@ -80,7 +80,7 @@ def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
         backs_xml = root.find('backs')
         generic_card_back_id_xml = root.findtext('cardback')
     except ET.ParseError:
-        raise InvalidProjectException('XML file is empty!')
+        raise InvalidProjectException('This is not a valid xml file. Use the one exported by MPCFill.')
 
     if cards_xml is None:
         raise InvalidProjectException('No cards found.')

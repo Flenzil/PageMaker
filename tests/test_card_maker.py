@@ -31,7 +31,7 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 
 
     def test_empty(self):
-        with self.assertRaisesRegex(InvalidProjectException, 'XML file is empty'):
+        with self.assertRaisesRegex(InvalidProjectException, 'not a valid xml file'):
             src.card_maker.get_cards_info_from_xml(MockXMLs().xml_empty())
 
 
