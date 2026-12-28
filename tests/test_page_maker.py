@@ -47,6 +47,25 @@ class TestPageMaker(unittest.TestCase):
 
         self.assertEqual(most_loaded, 1)
 
+    def test_copies_are_only_resized_once_per_page_type(self):
+        double_sided = self.make_card('a', 'red') // self.make_card('back', 'blue')
+        # Shares the first page, which has bleed, before continuing on pages without bleed
+        single_sided = self.make_card('b', 'green') // None
+        single_sided.copies = 20
+
+        transform_image = page_maker.Page.transform_image
+        with patch.object(page_maker.Page, 'transform_image', autospec=True, side_effect=transform_image) as transform:
+            page_maker.page_maker(self.args, [double_sided, single_sided])
+
+        self.assertEqual(transform.call_count, 4)
+        self.assertEqual(single_sided.front.resized_images, {})
+
+        for name in ('1', '2', '3'):
+            with Image.open(self.page_path / f'{name}.jpg') as page:
+                r, g, b = page.getpixel((page.width // 2, page.height // 6))
+                self.assertLess(r, 50)
+                self.assertGreater(g, 90)
+
     def test_damaged_image_names_the_file(self):
         card = self.make_card('a', 'red')
         card.image_path.write_bytes(card.image_path.read_bytes()[:60])

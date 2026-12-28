@@ -1,6 +1,6 @@
 from PIL import Image, ImageDraw
 from PIL.Image import Image as PILImageType
-from src.card import DoubleSidedCard
+from src.card import Card, DoubleSidedCard
 from pathlib import Path
 
 import src.params as params
@@ -252,26 +252,24 @@ class Page():
         return padded
 
 
-    def adjust_image(self, image: PILImageType, has_bleed: bool) -> PILImageType:
-        '''Resize, crop and brighten card image.'''
-        image = self.transform_image(image, has_bleed=has_bleed)
-        return image
+    def get_resized_image(self, card: Card) -> PILImageType:
+        '''Resized and cropped image of card, reused between copies of the card.'''
+        if self.keep_bleed not in card.resized_images:
+            card.resized_images[self.keep_bleed] = self.transform_image(card.image, card.has_bleed)
+
+        return card.resized_images[self.keep_bleed]
 
 
-    def paste_image(self, image: PILImageType|None, page: PILImageType, has_bleed: bool, x_pos: int, y_pos: int) -> None:
+    def paste_image(self, card: Card, page: PILImageType, x_pos: int, y_pos: int) -> None:
         '''Paste card image to page
 
         Args:
-            image (PILImageType): Card image
+            card (Card): Front or back side of card, with its image loaded
             page (PILImageType): Page image
-            has_bleed (bool): True is card has bleed in its image
             x_pos (int): top-right x pixel position to which to paste card image on page
             y_pos (int): top-right y pixel position to which to paste card image on page
         '''
-        if image is None:
-            return
-
-        image = self.adjust_image(image, has_bleed)
+        image = self.get_resized_image(card)
 
         #Place card image onto page
         page.paste(image, (x_pos, y_pos))
@@ -317,11 +315,11 @@ class Page():
         #x and y are the pixel positions on the page which define where the
         #top left corner of the image will be placed.
         x, y = self.paste_position(current_col=self.current_col)
-        self.paste_image(card.front.image, page=self.page, has_bleed=card.front.has_bleed, x_pos=x, y_pos=y)
+        self.paste_image(card.front, page=self.page, x_pos=x, y_pos=y)
 
         if self.back is not None and card.back is not None:
             x, y = self.paste_position(current_col=self.current_col_back)
-            self.paste_image(card.back.image, page=self.back, has_bleed=card.back.has_bleed, x_pos=x, y_pos=y)
+            self.paste_image(card.back, page=self.back, x_pos=x, y_pos=y)
 
         self.current_col, self.current_row, self.current_col_back = self.update_position_on_page()
 

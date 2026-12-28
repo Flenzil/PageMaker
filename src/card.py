@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from PIL import Image
 from PIL.Image import Image as PILImageType
 from pathlib import Path
@@ -20,6 +20,8 @@ class Card:
                                    images, assumed False otherwise.
         image_path (Path):         Path to image on disk
         image (PILImageType|None): Card image, only loaded while it is being added to pages.
+        resized_images (dict):     Images ready to be placed on a page, with bleed (True) and without
+                                   (False), kept so that copies of the card don't resize it again.
     '''
     copies: int
     slots: list
@@ -29,6 +31,7 @@ class Card:
     has_bleed: bool
     image_path: Path
     image: PILImageType|None = None
+    resized_images: dict[bool, PILImageType] = field(default_factory=dict, init=False, repr=False)
 
     def __repr__(self) -> str:
         return self.name
@@ -47,7 +50,11 @@ class Card:
         self.image = image
 
     def release_image(self) -> None:
-        '''Remove image from memory'''
+        '''Remove image, and resized versions of it, from memory'''
+        for resized_image in self.resized_images.values():
+            resized_image.close()
+        self.resized_images.clear()
+
         if self.image is not None:
             self.image.close()
             self.image = None
