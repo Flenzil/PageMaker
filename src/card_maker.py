@@ -95,6 +95,7 @@ def add_extra_images(cards: list[Card]) -> tuple[list[Card], list[Card]]:
     
     extra_cards = []
     extra_backs = []
+    card_ids = {card.id for card in cards}
     slot_number = 1000
     x_count = 1
 
@@ -115,7 +116,7 @@ def add_extra_images(cards: list[Card]) -> tuple[list[Card], list[Card]]:
             card = CardParser(card_xml).extract_card()
             extra_cards.append(card)
 
-        elif isinstance(front, str) and '.' not in front and '.' not in back:
+        elif front in card_ids:
             # Cards with MPCFill front and custom back
             name = str(back)
             id = 'x' * x_count

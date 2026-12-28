@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 import src.card_maker
+from src.card import Card
 import tests.mock_xmls
 from unittest.mock import MagicMock, patch
 
@@ -43,6 +44,31 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
                 fronts, backs, generic_back = src.card_maker.get_cards_info_from_xml(Path('xml_empty'))
 
 
+
+class TestAddExtraImages(unittest.TestCase):
+    def setUp(self):
+        self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', has_bleed=True, image_path=Path('sol.png'))
+
+    def add_extra_images(self, image_pairs):
+        with patch('src.helpers.get_all_images_from_folder', return_value=['my_back.png']):
+            with patch('src.card_maker.add_image_to_page_prompt', return_value=image_pairs):
+                return src.card_maker.add_extra_images([self.front])
+
+    def test_custom_back_on_mpcfill_front(self):
+        extra_fronts, extra_backs = self.add_extra_images({'1234abcd': 'my_back.png'})
+
+        self.assertEqual(extra_fronts, [])
+        self.assertEqual(len(extra_backs), 1)
+        self.assertEqual(extra_backs[0].slots, ['1', '2'])
+        self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
+
+    def test_custom_front_and_back(self):
+        extra_fronts, extra_backs = self.add_extra_images({'my_front.png': 'my_back.png'})
+
+        self.assertEqual(extra_fronts[0].image_path.name, 'my_front.png')
+        self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
+        self.assertEqual(extra_fronts[0].slots, extra_backs[0].slots)
+        self.assertNotEqual(extra_fronts[0].id, extra_backs[0].id)
 
 
 if __name__ == '__main__':
