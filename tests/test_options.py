@@ -35,8 +35,8 @@ class TestParseOptions(unittest.TestCase):
 
     def test_arguments(self):
         self.assertEqual(
-            parse_options(['-q', 'low', '-bx', '1', '--page-size', 'a3', '--use-generic-card-backs']),
-            Options(quality='low', bleed_x=1, page_size='a3', use_generic_card_backs=True)
+            parse_options(['-q', 'max', '-bx', '1', '--page-size', 'a3', '--use-generic-card-backs']),
+            Options(quality='max', bleed_x=1, page_size='a3', use_generic_card_backs=True)
         )
 
     def test_invalid_combination_exits_with_reason(self):

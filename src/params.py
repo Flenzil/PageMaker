@@ -8,9 +8,10 @@ PAGE_PATH = Path(ROOT / "pages")
 XML_PATH = Path(ROOT / "data/xml")
 
 # Resolution of cards in pixels
-card_width_high = 3000
-card_width_medium = int(card_width_high / 2)
-card_width_low = int(card_width_high / 4)
+card_width_max = 3000    # 1200 dpi
+card_width_high = 2000   # 800 dpi, the size of most MPCFill images
+card_width_medium = 1500 # 600 dpi
+card_width_low = 750     # 300 dpi
 
 quality_default = 'high'
 
@@ -18,6 +19,7 @@ card_widths = {
     "low": card_width_low,
     "medium": card_width_medium,
     "high": card_width_high,
+    "max": card_width_max,
 }
 
 # Quality of saved .jpg pages, Pillow recommends no higher than 95

@@ -14,7 +14,7 @@ Command-line interface: everything that reads from or writes to the terminal.
 def create_parser() -> argparse.ArgumentParser:
     '''Create parser with an argument for each of the attributes of Options.'''
     parser = argparse.ArgumentParser(description="Page Maker")
-    parser.add_argument("-q", "--quality", choices=["low", "medium", "high"], default=params.quality_default, help='Card image quality')
+    parser.add_argument("-q", "--quality", choices=list(params.card_widths), default=params.quality_default, help='Card image quality')
     parser.add_argument("-s", "--spacing", type=float, default=params.spacing_default, help='Spacing between cards in mm')
     parser.add_argument("-sx", "--spacing-x", type=float, default=None, help='Horizontal spacing between cards in mm')
     parser.add_argument("-sy", "--spacing-y", type=float, default=None, help='Vertical spacing between cards in mm')

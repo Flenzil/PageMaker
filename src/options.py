@@ -13,7 +13,7 @@ class Options:
     Raises InvalidOptionsException if created with invalid values.
 
     Attributes:
-        quality (str):                 Resolution of the cards: low, medium or high
+        quality (str):                 Resolution of the cards: low, medium, high or max
         page_size (str):               ISO 216 page size e.g a4
         spacing (float):               Space between cards
         spacing_x (float|None):        Horizontal space between cards, uses spacing if None

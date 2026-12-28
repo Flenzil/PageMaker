@@ -72,7 +72,7 @@ The `-v` options share the `data` and `pages` folders with the container, `-it` 
 ## Optional Arguments
 |Long Argument|Short Argument|Description|Default|
 |:-----------:|:------------:|:---------:|:-----:|
-|--quality    |    -q        |Output image quality: `high`, `medium`, `low`.| `high` |
+|--quality    |    -q        |Output image quality: `max` (1200 dpi), `high` (800 dpi), `medium` (600 dpi), `low` (300 dpi). Most MPCFill images are around 800 dpi, so `max` only helps for larger images.| `high` |
 |--spacing    |-s            |Horizontal and vertical space between cards on the page.| `0.15mm` |
 |--spacing-x    |-sx            |Horizontal space between cards on the page. Uses --spacing if not supplied.| `None` |
 |--spacing-y    |-sy           |Vertical space between cards on the page. Uses --spacing if not supplied.| `None` |
