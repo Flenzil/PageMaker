@@ -289,33 +289,103 @@ select {
 }
 
 /* Hidden visually, but can still be reached with the keyboard */
-#deck-input {
+#deck-input, #image-input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-#deck-drop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  /* Fills the space that is left next to the preview */
-  flex: 1;
-  padding: 8px;
+#deck-drop, #custom-images {
   border: var(--border);
   background-color: var(--button-colour);
+}
+
+#deck-drop, #image-drop {
+  /* Contains the hidden input */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 2ch;
   text-align: center;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-#deck-name {
-  font-size: 24px;
+#deck-drop {
+  padding: 8px;
 }
 
-#deck-drop.dragging {
+#deck-name, #image-drop-title {
+  font-size: 18px;
+}
+
+.dragging :is(#deck-drop, #custom-images) {
   border-color: var(--accent-color);
+}
+
+/* Fills the space that is left next to the preview, and scrolls if that isn't enough */
+#custom-images {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 70px;
+  overflow-y: auto;
+}
+
+#image-drop {
+  flex: 1;
+  padding: 8px;
+}
+
+#custom-image-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.custom-image {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-bottom: var(--border);
+}
+
+.custom-image img {
+  width: 40px;
+  height: 56px;
+  object-fit: cover;
+  filter: var(--drop-shadow);
+}
+
+.custom-image-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-image label {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  max-width: 55%;
+}
+
+.custom-image-use {
+  white-space: nowrap;
+}
+
+.custom-image select {
+  min-width: 0;
+}
+
+.custom-image .chunky-button {
+  padding: 0 9px;
+  font-size: 16px;
 }
 
 #error {
@@ -363,7 +433,7 @@ select {
 }
 
 :is(.chunky-button, select, input):focus-visible,
-#deck-drop:focus-within {
+#deck-drop:focus-within, #image-drop:focus-within {
   outline: 3px solid var(--font-colour);
   outline-offset: 3px;
 }
@@ -407,5 +477,19 @@ select {
   main {
     flex-direction: column;
     gap: 15px;
+  }
+
+  #custom-images {
+    flex: none;
+    max-height: 60vh;
+  }
+
+  .custom-image {
+    flex-wrap: wrap;
+  }
+
+  .custom-image label {
+    order: 1;
+    max-width: 100%;
   }
 }

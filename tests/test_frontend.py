@@ -1,4 +1,5 @@
 import io
+import json
 import tempfile
 import time
 import unittest
@@ -51,7 +52,11 @@ class TestFrontend(unittest.TestCase):
 
     def test_deck_preview(self):
         response = self.post('/preview').json
-        self.assertEqual(response['deck'], {'cards': 2, 'sheets': 1})
+        self.assertEqual(response['deck'], {
+            'cards': 2,
+            'sheets': 1,
+            'fronts': [{'id': 'red', 'name': 'Red'}, {'id': 'green', 'name': 'Green'}],
+        })
         self.assertEqual([page['name'] for page in response['pages']], ['1', '1 back'])
 
     def test_options_are_used(self):
@@ -86,6 +91,36 @@ class TestFrontend(unittest.TestCase):
         with self.client.get(f"/jobs/{job['id']}/pages") as response:
             with zipfile.ZipFile(io.BytesIO(response.data)) as pages:
                 self.assertEqual(pages.namelist(), ['1.jpg', '1_back.jpg', 'cards.pdf'])
+
+    def add_image(self, data):
+        return self.client.post('/custom-images', data={'image': (io.BytesIO(data), 'mine.png')})
+
+    def test_custom_images(self):
+        buffer = io.BytesIO()
+        Image.new('RGB', (300, 420), 'yellow').save(buffer, 'PNG')
+        front, back = (self.add_image(buffer.getvalue()).json['name'] for _ in range(2))
+        pairs = json.dumps({front: None, 'green': back})
+
+        response = self.post('/preview', custom_images=pairs).json
+        self.assertEqual(response['deck']['cards'], 3)
+        self.assertEqual(len(response['deck']['fronts']), 2)
+        self.assertIn(f'custom:{front}', [card['id'] for card in response['pages'][0]['cards']])
+        self.assertIn(f'custom:{back}', [card['id'] for card in response['pages'][1]['cards']])
+
+        self.assertEqual(self.wait_for_job(custom_images=pairs)['stage'], 'done')
+
+    def test_unusable_custom_images(self):
+        buffer = io.BytesIO()
+        Image.effect_noise((300, 420), 50).save(buffer, 'PNG')
+
+        for data in (b'not an image', buffer.getvalue()[:5000]):
+            response = self.add_image(data)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('mine.png', response.json['error'])
+
+        for pairs in ('[]', 'junk', '{"a.png": 1}', '{"../a.png": null}'):
+            with self.subTest(pairs=pairs):
+                self.assertEqual(self.post('/preview', custom_images=pairs).status_code, 400)
 
     def test_failed_job_gives_reason(self):
         with patch('frontend.jobs.build_pages', side_effect=OSError('secret detail')):

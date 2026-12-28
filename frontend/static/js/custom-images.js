@@ -1,0 +1,157 @@
+import { request, setCustomImagePairs, showError } from "./api.js";
+
+const list = document.getElementById("custom-image-list");
+const template = document.getElementById("custom-image-template");
+const dropTitle = document.getElementById("image-drop-title");
+const dropDetails = document.getElementById("image-drop-details");
+
+// name:   what the server calls it
+// label:  its original file name
+// url:    to show it with
+// backOf: id of a card in the deck or name of another custom image, or null if it is a new card
+let images = [];
+let deckCards = [];
+let adding = 0;
+
+// The custom image that belongs to the id of a card in the preview, if any
+export function findCustomImage(id) {
+  return images.find(({ name }) => id === `custom:${name}`);
+}
+
+// Cards that image could be the back of
+function possibleFronts(image) {
+  const taken = new Set(images.filter((other) => other !== image).map(({ backOf }) => backOf));
+  const customFronts = images
+    .filter((other) => other !== image && other.backOf === null)
+    .map(({ name, label }) => ({ id: name, name: label }));
+
+  return [...deckCards, ...customFronts].filter(({ id }) => !taken.has(id));
+}
+
+function removeInvalidChoices() {
+  // Such as when a different deck is chosen, or the front is removed or made into a back itself
+  for (const image of images) {
+    if (image.backOf !== null && !possibleFronts(image).some(({ id }) => id === image.backOf)) {
+      image.backOf = null;
+    }
+  }
+}
+
+function getPairs() {
+  const pairs = {};
+  for (const { name, backOf } of images) {
+    if (backOf === null) {
+      pairs[name] ??= null;
+    } else {
+      pairs[backOf] = name;
+    }
+  }
+  return pairs;
+}
+
+function createRow(image) {
+  const row = template.content.cloneNode(true).firstElementChild;
+  row.querySelector("img").src = image.url;
+
+  const name = row.querySelector(".custom-image-name");
+  name.textContent = image.label;
+  name.title = image.label;
+
+  row.querySelector(".custom-image-use").textContent = image.backOf === null ? "" : "Back of";
+
+  const select = row.querySelector("select");
+  select.setAttribute("aria-label", `Use ${image.label} as`);
+  select.add(new Option("New card", ""));
+
+  const fronts = document.createElement("optgroup");
+  fronts.label = "Back of";
+  fronts.append(...possibleFronts(image).map(({ id, name }) => new Option(name, id)));
+  if (fronts.childElementCount > 0) {
+    select.add(fronts);
+  }
+
+  select.value = image.backOf ?? "";
+  select.addEventListener("change", () => {
+    image.backOf = select.value || null;
+    update();
+    // The row has been replaced
+    list.children[images.indexOf(image)].querySelector("select").focus();
+  });
+
+  const removeButton = row.querySelector("button");
+  removeButton.setAttribute("aria-label", `Remove ${image.label}`);
+  removeButton.addEventListener("click", () => {
+    images = images.filter((other) => other !== image);
+    URL.revokeObjectURL(image.url);
+    update();
+  });
+
+  return row;
+}
+
+function draw() {
+  list.replaceChildren(...images.map(createRow));
+  list.hidden = images.length === 0;
+
+  if (adding > 0) {
+    dropTitle.textContent = `Adding ${adding} image${adding === 1 ? "" : "s"}...`;
+  } else {
+    dropTitle.textContent = images.length > 0 ? "Add more images" : "Drop your own images here";
+  }
+  dropDetails.hidden = images.length > 0 || adding > 0;
+}
+
+function update() {
+  removeInvalidChoices();
+  setCustomImagePairs(getPairs());
+  draw();
+  document.dispatchEvent(new Event("custom-images-changed"));
+}
+
+export function setDeckCards(cards) {
+  if (JSON.stringify(cards) === JSON.stringify(deckCards)) {
+    return;
+  }
+
+  deckCards = cards;
+  const before = JSON.stringify(getPairs());
+  removeInvalidChoices();
+  if (JSON.stringify(getPairs()) === before) {
+    draw();
+  } else {
+    update();
+  }
+}
+
+export async function addImages(files) {
+  const errors = [];
+  adding += files.length;
+  draw();
+
+  for (const file of files) {
+    try {
+      const data = new FormData();
+      data.append("image", file);
+      const { name } = await request("/custom-images", { method: "POST", body: data });
+      images.push({ name, label: file.name, url: URL.createObjectURL(file), backOf: null });
+    } catch (error) {
+      errors.push(error.message);
+    }
+    adding -= 1;
+    draw();
+  }
+
+  update();
+  if (errors.length > 0) {
+    // After the preview, which hides the previous error once it has updated
+    document.addEventListener("preview-updated", () => showError(errors.join("\n")), { once: true });
+  }
+}
+
+document.getElementById("image-input").addEventListener("change", ({ target }) => {
+  addImages([...target.files]);
+  // So that the same image can be added again
+  target.value = "";
+});
+
+draw();

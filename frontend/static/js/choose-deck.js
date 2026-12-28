@@ -1,37 +1,61 @@
-import { setDeck } from "./api.js";
+import { setDeck, showError } from "./api.js";
+import { addImages } from "./custom-images.js";
 import { showFirstPage, updatePreview } from "./preview-page.js";
 
-const drop = document.getElementById("deck-drop");
 const input = document.getElementById("deck-input");
 
 async function chooseDeck(file) {
-  if (!file) {
-    return;
-  }
-
   // Keep a copy, since browsers refuse to send a file that has changed since it was chosen
   setDeck(new Blob([await file.arrayBuffer()], { type: "text/xml" }));
   document.getElementById("deck-name").textContent = file.name;
   document.getElementById("deck-details").textContent = "";
 
   showFirstPage();
-  updatePreview();
+  await updatePreview();
+}
+
+// The deck and images can be dropped anywhere on the page, also at the same time
+async function addFiles(files) {
+  const decks = files.filter(({ name }) => name.toLowerCase().endsWith(".xml"));
+  const images = files.filter(({ type }) => type.startsWith("image/"));
+
+  if (decks.length > 0) {
+    await chooseDeck(decks[0]);
+  }
+  if (images.length > 0) {
+    await addImages(images);
+  }
+  if (decks.length + images.length === 0) {
+    showError("Only an MPCFill xml or images can be added.");
+  }
 }
 
 input.addEventListener("change", () => {
-  chooseDeck(input.files[0]);
+  if (input.files.length > 0) {
+    chooseDeck(input.files[0]);
+  }
   // So that choosing the same file again, e.g. after changing it, is noticed
   input.value = "";
 });
 
-// Dropping a file anywhere else would make the browser leave the page to open it
-for (const type of ["dragover", "drop"]) {
-  window.addEventListener(type, (event) => event.preventDefault());
+function setDragging(dragging) {
+  document.body.classList.toggle("dragging", dragging);
 }
 
-drop.addEventListener("dragover", () => drop.classList.add("dragging"));
-drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
-drop.addEventListener("drop", (event) => {
-  drop.classList.remove("dragging");
-  chooseDeck(event.dataTransfer.files[0]);
+window.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  setDragging(event.dataTransfer.types.includes("Files"));
+});
+window.addEventListener("dragleave", (event) => {
+  // Also happens when moving between elements on the page
+  if (event.relatedTarget === null) {
+    setDragging(false);
+  }
+});
+window.addEventListener("drop", (event) => {
+  event.preventDefault();
+  setDragging(false);
+  if (event.dataTransfer.files.length > 0) {
+    addFiles([...event.dataTransfer.files]);
+  }
 });

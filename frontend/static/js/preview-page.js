@@ -1,4 +1,5 @@
 import { hasDeck, sendForm, showError } from "./api.js";
+import { findCustomImage, setDeckCards } from "./custom-images.js";
 
 const preview = document.getElementById("preview");
 const pageName = document.getElementById("preview-page-name");
@@ -19,16 +20,17 @@ function setPosition(element, position) {
 }
 
 function imageUrl(id) {
-  // Small versions of the images, straight from Google Drive
-  return id === "example"
-    ? preview.dataset.exampleImage
-    : `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w400`;
+  if (id === "example") {
+    return preview.dataset.exampleImage;
+  }
+  // Otherwise small versions of the images, straight from Google Drive
+  return findCustomImage(id)?.url ?? `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w400`;
 }
 
 function createCard({ id, name, left, top, width, height, image, crop_marks: cropMarks }) {
   const card = document.createElement("div");
   card.className = "preview-card";
-  card.title = name;
+  card.title = findCustomImage(id)?.label ?? name;
   setPosition(card, { left, top, width, height });
 
   const bleed = document.createElement("div");
@@ -37,12 +39,13 @@ function createCard({ id, name, left, top, width, height, image, crop_marks: cro
   // Shown until the image has loaded, or if it can't be
   const label = document.createElement("span");
   label.className = "preview-card-name";
-  label.textContent = name;
+  label.textContent = card.title;
 
   const img = document.createElement("img");
   img.alt = "";
   img.referrerPolicy = "no-referrer";
   img.src = imageUrl(id);
+  img.addEventListener("load", () => label.remove());
   img.addEventListener("error", () => img.remove());
   setPosition(img, image);
 
@@ -98,6 +101,7 @@ export async function updatePreview() {
     submitButton.disabled = !deck;
 
     if (deck) {
+      setDeckCards(deck.fronts);
       const sheets = `${deck.sheets} page${deck.sheets === 1 ? "" : "s"}`;
       deckDetails.textContent = `${deck.cards} card${deck.cards === 1 ? "" : "s"} on ${sheets}`;
     }
@@ -107,7 +111,13 @@ export async function updatePreview() {
       submitButton.disabled = true;
     }
   }
+
+  if (update === latestUpdate) {
+    document.dispatchEvent(new Event("preview-updated"));
+  }
 }
+
+document.addEventListener("custom-images-changed", updatePreview);
 
 export function showFirstPage() {
   currentPage = 0;

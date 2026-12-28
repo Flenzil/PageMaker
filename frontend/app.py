@@ -1,21 +1,24 @@
 import argparse
+import json
 from dataclasses import fields
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import HTTPException
 
+from frontend.custom_images import CustomImages
 from frontend.jobs import Jobs
 from src.card import Card
 from src.cli import create_parser
-from src.core import Project, read_project
+from src.core import Project, add_custom_images, read_project
 from src.exceptions import InvalidOptionsException, InvalidProjectException, PageMakerException
 from src.options import Options
 from src.preview import describe_pages
 
 app = Flask(__name__)
-app.config['MAX_CONTENT_LENGTH'] = 5 * 1000 ** 2
+app.config['MAX_CONTENT_LENGTH'] = 100 * 1000 ** 2
 jobs = Jobs()
+custom_images = CustomImages()
 
 SLIDERS = {
     'spacing': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
@@ -85,6 +88,23 @@ def get_options_from_form() -> Options:
     return Options(**options)
 
 
+def get_project_from_form() -> Project|None:
+    '''The chosen deck with any custom images added, or None if no deck is chosen'''
+    deck = request.files.get('deck')
+    if deck is None:
+        return None
+
+    try:
+        pairs = json.loads(request.form.get('custom-images', '{}'))
+        valid = isinstance(pairs, dict) and all(back is None or isinstance(back, str) for back in pairs.values())
+    except ValueError:
+        valid = False
+    if not valid:
+        raise InvalidProjectException('Unable to understand which custom images to use.')
+
+    return add_custom_images(read_project(deck), pairs, custom_images.path)
+
+
 def example_project() -> Project:
     '''Something to show in the preview before a deck is chosen. Has backs, so that bleed is visible.'''
     def side(name: str, slots: list[str]) -> Card:
@@ -113,27 +133,36 @@ def index():
 @app.post('/preview')
 def preview():
     options = get_options_from_form()
-    deck = request.files.get('deck')
+    project = get_project_from_form()
 
-    if deck is None:
+    if project is None:
         return jsonify(pages=describe_pages(example_project(), options)[:1], deck=None)
 
-    project = read_project(deck)
     pages = describe_pages(project, options)
     return jsonify(pages=pages, deck={
         'cards': sum(card.copies for card in project.fronts),
         'sheets': sum(not page['name'].endswith('back') for page in pages),
+        'fronts': [{'id': card.id, 'name': card.name} for card in project.fronts if not card.is_custom],
     })
+
+
+@app.post('/custom-images')
+def add_custom_image():
+    file = request.files.get('image')
+    if file is None:
+        raise InvalidProjectException('No image was sent.')
+
+    return jsonify(name=custom_images.add(file.stream, file.filename)), 201
 
 
 @app.post('/jobs')
 def start_job():
     options = get_options_from_form()
-    deck = request.files.get('deck')
-    if deck is None:
+    project = get_project_from_form()
+    if project is None:
         raise InvalidProjectException('Choose a deck first.')
 
-    return jsonify(jobs.start(read_project(deck), options).describe()), 202
+    return jsonify(jobs.start(project, options).describe()), 202
 
 
 def get_job(id: str):

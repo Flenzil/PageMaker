@@ -60,7 +60,7 @@ There is also a web page, with a preview of the pages:
 python3 -m frontend.app
 ```
 
-Then open http://127.0.0.1:5000 and drop your `cards.xml` onto it. The preview gets small versions of the
+Then open http://127.0.0.1:5000 and drop your `cards.xml` onto it, along with any images of your own. The preview gets small versions of the
 card images straight from Google Drive.
 
 ### Docker
@@ -131,6 +131,3 @@ Git:
 git clone https://github.com/Flenzil/PageMaker
 ```
 
-
-## Future Additions
-- Custom images on the web page

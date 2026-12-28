@@ -4,6 +4,27 @@
   <input type="file" id="deck-input" accept=".xml,text/xml,application/xml">
 </label>
 
+<section id="custom-images" aria-label="Your own images">
+  <ul id="custom-image-list"></ul>
+  <label id="image-drop" for="image-input">
+    <span id="image-drop-title">Drop your own images here</span>
+    <span id="image-drop-details">or click to choose them</span>
+    <input type="file" id="image-input" accept="image/*" multiple>
+  </label>
+</section>
+
+<template id="custom-image-template">
+  <li class="custom-image">
+    <img alt="">
+    <span class="custom-image-name"></span>
+    <label>
+      <span class="custom-image-use"></span>
+      <select></select>
+    </label>
+    <button type="button" class="chunky-button">X</button>
+  </li>
+</template>
+
 <p id="error" role="alert" hidden></p>
 
 <div id="actions">
