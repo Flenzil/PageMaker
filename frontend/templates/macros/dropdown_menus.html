@@ -1,7 +1,7 @@
 {% macro dropdown(name, opts, default, hover) %}
 <div class="tooltip-container" id="{{ name }}-select-container">
       {{ name|replace('-', ' ') }}
-      <select id="{{ name }}">
+      <select id="{{ name }}" name="{{ name }}">
       {% for opt in opts %}
           <option
             value="{{ opt }}"
