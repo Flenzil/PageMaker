@@ -138,6 +138,7 @@ function createRow(image) {
 function draw() {
   list.replaceChildren(...images.map(createRow));
   list.hidden = images.length === 0;
+  document.getElementById("controls").classList.toggle("has-images", images.length > 0);
 
   if (adding > 0) {
     dropTitle.textContent = `Adding ${adding} image${adding === 1 ? "" : "s"}...`;

@@ -4,7 +4,8 @@
   font-weight: 700 900;
 }
 
-/* A cutting mat with paper on it: dashed lines are where to cut, and everything has a hard shadow */
+/* A cutting mat with paper on it: dashed lines are where to cut, and everything has a hard shadow.
+   The accent colour is only filled in on what to do next: choosing a deck, then making the pages. */
 :root {
   --bg-colour: rgb(214, 234, 228);
   --grid-colour: rgb(0 90 80 / 11%);
@@ -13,6 +14,7 @@
   --button-colour: rgb(232, 236, 235);
   --field-colour: white;
   --track-colour: rgb(205, 213, 211);
+  --fill-colour: black;
   --accent-color: rgb(60, 250, 225);
   --error-colour: rgb(190, 0, 40);
   --transition-time: 0.3s;
@@ -29,6 +31,7 @@ html.dark-mode {
   --button-colour: rgb(52, 66, 64);
   --field-colour: rgb(20, 27, 26);
   --track-colour: rgb(80, 96, 93);
+  --fill-colour: rgb(190, 208, 204);
   --error-colour: rgb(255, 130, 140);
   color-scheme: dark;
 }
@@ -96,6 +99,7 @@ main {
 }
 
 #controls {
+  container-type: inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -129,8 +133,8 @@ main {
 }
 
 .chunky-button:hover:not(:disabled) {
-  background-color: var(--accent-color);
-  color: black;
+  background-color: black;
+  color: var(--accent-color);
 }
 
 /* Pressed into its shadow */
@@ -178,7 +182,7 @@ input[type="number"]:invalid {
 
 input[type="range"] {
   --fill: 0%;
-  --track: linear-gradient(to right, var(--accent-color) var(--fill), var(--track-colour) var(--fill));
+  --track: linear-gradient(to right, var(--fill-colour) var(--fill), var(--track-colour) var(--fill));
   min-width: 0;
   height: 24px;
   appearance: none;
@@ -261,8 +265,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .segments label:has(:checked), .chip:has(:checked) {
-  background-color: var(--accent-color);
-  color: black;
+  background-color: black;
+  color: var(--accent-color);
 }
 
 .segments label:has(:disabled) {
@@ -329,11 +333,16 @@ input[type="range"]::-moz-range-thumb {
   color: var(--accent-color);
 }
 
+/* Rows share the space */
+.option, .splittable {
+  flex: 1 1 auto;
+}
+
 .option {
   display: flex;
   align-items: center;
   gap: 1ch;
-  min-height: 27px;
+  min-height: 30px;
 }
 
 .option input[type="range"], .option .segments {
@@ -510,13 +519,58 @@ input[type="range"]::-moz-range-thumb {
   border-style: solid;
 }
 
-/* Fills the space that is left next to the preview, and scrolls if that isn't enough */
 #custom-images {
   display: flex;
   flex-direction: column;
+}
+
+/* Images get the space that is left next to the preview, and scroll if that isn't enough. Without any,
+   the deck and options get it. */
+.has-images #custom-images {
   flex: 1 1 0;
   min-height: 68px;
   overflow-y: auto;
+}
+
+#controls:not(.has-images) #deck-drop {
+  flex: 1;
+}
+
+/* When the options are next to each other. If they aren't, there is no space left for this. */
+@container (min-width: 714px) {
+  #controls:not(.has-images) #deck-drop {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  #controls:not(.has-images) #deck-name {
+    font-size: clamp(18px, 3.5vh, 30px);
+  }
+
+  /* Keeps the space of the row that is only there for a pdf, so that the rows of both panels line up */
+  .panel:has(#collate-back-pages-option[hidden])::after {
+    content: "";
+    flex: 1 1 30px;
+  }
+
+  #controls:not(.has-images) .panel:has(#collate-back-pages-option[hidden])::after {
+    flex-basis: 40px;
+  }
+
+  #controls:not(.has-images) #input-form {
+    flex: 1000 1 auto;
+    max-height: min(48vh, 460px);
+    font-size: 15px;
+  }
+
+  #controls:not(.has-images) .option {
+    min-height: 40px;
+  }
+
+  #controls:not(.has-images) :is(.segments label, .chip, #input-form select, #input-form input[type="number"]) {
+    padding-block: 5px;
+  }
 }
 
 #image-drop {
@@ -775,7 +829,7 @@ input[type="range"]::-moz-range-thumb {
     width: 100%;
   }
 
-  #custom-images {
+  .has-images #custom-images {
     flex: none;
     max-height: 60vh;
   }
