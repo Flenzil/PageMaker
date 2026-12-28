@@ -145,9 +145,11 @@ async def page_saver(queue: asyncio.Queue) -> None:
         page, name, page_sem = await queue.get()
         if page is None:
             break
-        await save_pages(page, name)
-        page_sem.release()
-        queue.task_done()
+        try:
+            await save_pages(page, name)
+        finally:
+            page_sem.release()
+            queue.task_done()
 
 
 def create_workers(queue: asyncio.Queue, worker_coroutine: Callable, number_of_workers: int) -> list[asyncio.Task]:
@@ -235,14 +237,22 @@ async def create_pages(args: CLIArgs, cards: list[DoubleSidedCard]) -> None:
 
     page_sem = asyncio.Semaphore(params.max_pages_in_memory)
 
-    # Populate pages with card images
-    await fill_pages(cards, args, page_sem, save_queue, pages_with_backs)
+    async def fill_and_save_pages():
+        await fill_pages(cards, args, page_sem, save_queue, pages_with_backs)
+        await save_queue.join()
 
-    # Save pages
-    await save_queue.join()
+    filler = asyncio.create_task(fill_and_save_pages())
 
-    # Kill workers
-    await shut_down_workers(savers)
+    try:
+        # Savers only finish early if they fail, in which case stop and raise their error
+        await asyncio.wait([filler, *savers], return_when=asyncio.FIRST_COMPLETED)
+        for saver in savers:
+            if saver.done():
+                saver.result()
+
+        await filler
+    finally:
+        await shut_down_workers([filler, *savers])
 
 
 def page_maker(args: CLIArgs, cards: list[DoubleSidedCard]):

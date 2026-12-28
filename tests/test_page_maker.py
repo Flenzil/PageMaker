@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,6 +46,21 @@ class TestPageMaker(unittest.TestCase):
                 self.assertGreater(b, 200)
 
         self.assertIsNone(back.image)
+
+    def test_failed_save_raises_instead_of_hanging(self):
+        async def failing_save(page, name):
+            raise OSError('disk full')
+
+        # Enough pages to exhaust both the savers and the pages allowed in memory
+        card = make_card('a', 'red')
+        card.copies = 60
+
+        async def run():
+            await asyncio.wait_for(page_maker.create_pages(self.args, [card // None]), timeout=30)
+
+        with patch.object(page_maker, 'save_pages', failing_save):
+            with self.assertRaisesRegex(OSError, 'disk full'):
+                asyncio.run(run())
 
 
 if __name__ == '__main__':
