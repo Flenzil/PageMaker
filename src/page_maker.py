@@ -177,7 +177,7 @@ def count_pages_with_backs(cards: list[DoubleSidedCard], layout: Layout) -> int:
     if cards_with_backs == 0:
         return 0
 
-    columns, rows = layout.grid_size(with_bleed=True)
+    columns, rows = layout.grid_size(with_bleed=layout.keeps_bleed(has_back=True))
     return helpers.ceiling_divide(cards_with_backs, columns * rows)
 
 

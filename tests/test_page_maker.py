@@ -106,6 +106,17 @@ class TestPageMaker(unittest.TestCase):
         self.assertEqual(save_pages_as_pdf.call_args.kwargs['width'], 210)
         self.assertEqual(save_pages_as_pdf.call_args.kwargs['height'], 297)
 
+    def test_no_blank_back_pages_without_bleed(self):
+        # This much bleed only leaves room for 6 cards per page, if it were used
+        options = Options(quality='low', bleed=5, never_use_bleed=True)
+        cards = [self.make_card('a', 'red') // self.make_card('b', 'blue'), self.make_card('c', 'green') // None]
+        cards[0].copies = 9
+        cards[1].copies = 9
+
+        page_maker.page_maker(options, cards)
+
+        self.assertEqual(sorted(path.name for path in self.page_path.iterdir()), ['1.jpg', '1_back.jpg', '2.jpg'])
+
     def test_failed_save_raises_instead_of_hanging(self):
         async def failing_save(page, name):
             raise OSError('disk full')
