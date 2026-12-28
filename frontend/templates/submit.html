@@ -24,12 +24,16 @@
         <span></span>
         <select></select>
       </label>
-      <label class="custom-image-copies">
+      <div class="custom-image-copies">
         Copies
-        <input type="number" min="1" max="{{ max_copies }}" step="1">
-      </label>
+        <div class="stepper">
+          <button type="button" class="down" data-step="-1" aria-label="Fewer copies"></button>
+          <input type="number" min="1" max="{{ max_copies }}" step="1" aria-label="Copies">
+          <button type="button" class="up" data-step="1" aria-label="More copies"></button>
+        </div>
+      </div>
     </div>
-    <button type="button" class="chunky-button">X</button>
+    <button type="button" class="chunky-button custom-image-remove">X</button>
   </li>
 </template>
 

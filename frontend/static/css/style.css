@@ -227,6 +227,69 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 2px 2px 0 black;
 }
 
+/* A number with a button on each side */
+.stepper {
+  display: flex;
+  border: 2px solid black;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 black;
+}
+
+.stepper input[type="number"] {
+  width: 5ch;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: center;
+}
+
+.stepper button {
+  width: 28px;
+  padding: 0;
+  border: none;
+  background-color: var(--button-colour);
+  color: var(--font-colour);
+}
+
+.stepper .down {
+  border-right: 2px solid black;
+  border-radius: 5px 0 0 5px;
+}
+
+.stepper .up {
+  border-left: 2px solid black;
+  border-radius: 0 5px 5px 0;
+}
+
+/* The arrow */
+.stepper button::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 10px;
+  margin: auto;
+  background-color: currentcolor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.stepper .down::before {
+  transform: scaleY(-1);
+}
+
+.stepper button:hover:not(:disabled) {
+  background-color: black;
+  color: var(--accent-color);
+}
+
+.stepper button:active:not(:disabled)::before {
+  translate: 0 2px;
+}
+
+.stepper button:disabled {
+  color: rgb(128 128 128 / 50%);
+  cursor: not-allowed;
+}
+
 /* Hidden visually, but can still be reached with the keyboard */
 #deck-input, #image-input, .segments input, .chip input {
   position: absolute;
@@ -292,7 +355,7 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: none;
 }
 
-:is(.chunky-button, select, input):focus-visible,
+:is(.chunky-button, .stepper button, select, input):focus-visible,
 :is(.segments label, .chip):has(:focus-visible),
 #deck-drop:focus-within, #image-drop:focus-within {
   outline: 3px solid var(--font-colour);
@@ -649,7 +712,7 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 
-.custom-image label:not([hidden]) {
+.custom-image :is(label, .custom-image-copies) {
   display: flex;
   align-items: center;
   gap: 1ch;

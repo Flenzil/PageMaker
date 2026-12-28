@@ -87,18 +87,35 @@ function createRow(image) {
   row.querySelector(".custom-image-use span").textContent = image.backOf === null ? "" : "Back of";
 
   const copies = row.querySelector(".custom-image-copies input");
-  copies.value = image.copies;
-  copies.parentElement.hidden = image.backOf !== null;
+  const steps = row.querySelectorAll(".stepper button");
+  const updateSteps = () => {
+    for (const button of steps) {
+      const next = image.copies + Number(button.dataset.step);
+      button.disabled = next < Number(copies.min) || next > Number(copies.max);
+    }
+  };
+  const showCopies = () => {
+    copies.value = image.copies;
+    updateSteps();
+  };
+  showCopies();
+  row.querySelector(".custom-image-copies").hidden = image.backOf !== null;
+  for (const button of steps) {
+    button.addEventListener("click", () => {
+      image.copies += Number(button.dataset.step);
+      showCopies();
+      notify();
+    });
+  }
   copies.addEventListener("input", () => {
     // Keep the last number that was valid while typing
     if (copies.value !== "" && copies.checkValidity()) {
       image.copies = copies.valueAsNumber;
+      updateSteps();
       notify();
     }
   });
-  copies.addEventListener("change", () => {
-    copies.value = image.copies;
-  });
+  copies.addEventListener("change", showCopies);
 
   const edges = row.querySelector(".custom-image-edges select");
   edges.setAttribute("aria-label", `Edges of ${image.label}`);
@@ -124,7 +141,7 @@ function createRow(image) {
     list.children[images.indexOf(image)].querySelector(".custom-image-use select").focus();
   });
 
-  const removeButton = row.querySelector("button");
+  const removeButton = row.querySelector(".custom-image-remove");
   removeButton.setAttribute("aria-label", `Remove ${image.label}`);
   removeButton.addEventListener("click", () => {
     images = images.filter((other) => other !== image);
