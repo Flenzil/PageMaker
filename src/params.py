@@ -74,6 +74,11 @@ download_chunk_size = 1024 * 256
 max_simultaneous_downloads = 10
 
 
+# Amount of threads preparing (decoding and resizing) card images, and how many prepared cards
+# can be waiting in memory to be placed on a page
+number_of_preparing_workers = 4
+max_prepared_cards = 8
+
 # Amount of background workers for saving pages concurrently
 number_of_saving_workers = 2
 max_pages_in_memory = 2

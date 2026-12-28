@@ -154,106 +154,17 @@ class Page():
         return x, y
 
 
-    def transform_image(self, image: PILImageType, has_bleed: bool) -> PILImageType:
-        '''
-        Crop and resize image. The crop is defined in resized coordinates, so it is scaled
-        to the original image and done as part of the resize, which is faster than resizing
-        the whole image and then cropping.
-
-        Args:
-            image (PILImageType): Image of card
-            has_bleed (bool): True is the card image has bleed around the card
-
-        Returns:
-            (PILImageType): Resized and cropped card image.
-        '''
-        if has_bleed:
-            target_size = (
-                    self.layout.card_width + 2 * self.layout.mpcfill_bleed,
-                    self.layout.card_height + 2 * self.layout.mpcfill_bleed,
-                )
-        else:
-            target_size = (self.layout.card_width, self.layout.card_height)
-
-        if self.keep_bleed and has_bleed:
-            left = self.layout.card_crop_x
-            right = self.layout.card_width + 2 * self.layout.mpcfill_bleed - self.layout.card_crop_x
-            upper = self.layout.card_crop_y
-            lower = self.layout.card_height + 2 * self.layout.mpcfill_bleed - self.layout.card_crop_y
-        elif self.keep_bleed and not has_bleed:
-            left = -self.layout.card_bleed_x
-            right = self.layout.card_width + self.layout.card_bleed_x
-            upper = -self.layout.card_bleed_y
-            lower = self.layout.card_height + self.layout.card_bleed_y
-        elif not self.keep_bleed and has_bleed:
-            left = self.layout.mpcfill_bleed
-            right = self.layout.card_width + self.layout.mpcfill_bleed
-            upper = self.layout.mpcfill_bleed
-            lower = self.layout.card_height + self.layout.mpcfill_bleed
-        else:
-            left = 0
-            right = self.layout.card_width
-            upper = 0
-            lower = self.layout.card_height
-
-        if image.mode != 'RGB':
-            image = image.convert('RGB')
-
-        # The crop can extend past the image when more bleed is wanted than the image
-        # has. Only resize the part inside the image and leave the rest black.
-        inner_left = max(left, 0)
-        inner_upper = max(upper, 0)
-        inner_right = min(right, target_size[0])
-        inner_lower = min(lower, target_size[1])
-
-        # Scale cropping to original image coords
-        w_orig, h_orig = image.size
-        scale_x = w_orig / target_size[0]
-        scale_y = h_orig / target_size[1]
-
-        crop_box = (
-            inner_left * scale_x,
-            inner_upper * scale_y,
-            min(inner_right * scale_x, w_orig),
-            min(inner_lower * scale_y, h_orig)
-        )
-
-        resized = image.resize(
-            size=(inner_right - inner_left, inner_lower - inner_upper),
-            resample=Image.Resampling.LANCZOS,
-            box=crop_box
-        )
-
-        size = (right - left, lower - upper)
-        if resized.size == size:
-            return resized
-
-        padded = Image.new(mode='RGB', size=size)
-        padded.paste(resized, (inner_left - left, inner_upper - upper))
-        return padded
-
-
-    def get_resized_image(self, card: Card) -> PILImageType:
-        '''Resized and cropped image of card, reused between copies of the card.'''
-        if self.keep_bleed not in card.resized_images:
-            card.resized_images[self.keep_bleed] = self.transform_image(card.image, card.has_bleed)
-
-        return card.resized_images[self.keep_bleed]
-
-
     def paste_image(self, card: Card, page: PILImageType, x_pos: int, y_pos: int) -> None:
         '''Paste card image to page
 
         Args:
-            card (Card): Front or back side of card, with its image loaded
+            card (Card): Front or back side of card, with its images prepared
             page (PILImageType): Page image
             x_pos (int): top-right x pixel position to which to paste card image on page
             y_pos (int): top-right y pixel position to which to paste card image on page
         '''
-        image = self.get_resized_image(card)
-
         #Place card image onto page
-        page.paste(image, (x_pos, y_pos))
+        page.paste(card.images[self.keep_bleed], (x_pos, y_pos))
 
         self.is_empty = False
         if self.keep_bleed:

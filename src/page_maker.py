@@ -2,10 +2,13 @@ import fpdf
 import asyncio
 import logging
 
-from collections import Counter
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from src.page import Page 
-from src.card import DoubleSidedCard
+from src.card import Card, DoubleSidedCard
+from src.card_images import prepare_card
 from src.layout import Layout
 from src.options import Options
 from typing import Callable
@@ -23,75 +26,112 @@ Optionally also aggregates page images into a single .pdf file if set in command
 '''
 
 
-async def add_card_to_page(card: DoubleSidedCard, page: Page) -> None:
-    '''Adds card image to page, also add back side of card to a seperate
-    page, if applicable.
+@dataclass
+class PagePlan:
+    '''The cards that go on one page. Cards with several copies are repeated.'''
+    has_back: bool
+    cards: list[DoubleSidedCard]
 
-    Args:
-        card (DoubleSidedCard): Object containing card information
-        page (Page): Object containing card images
+    @property
+    def sides(self) -> list[Card]:
+        '''Every side of a card that is placed on this page, in the order that they are placed'''
+        return [
+            side
+            for card in self.cards
+            for side in (card.front, card.back)
+            if side is not None
+        ]
+
+
+def plan_pages(cards: list[DoubleSidedCard], layout: Layout) -> list[PagePlan]:
+    '''Divide cards over pages. Cards with backs must come first.'''
+    pages_with_backs = count_pages_with_backs(cards, layout)
+    copies = [card for card in cards for _ in range(card.copies)]
+    plans = []
+
+    while copies:
+        has_back = len(plans) < pages_with_backs
+        columns, rows = layout.grid_size(with_bleed=layout.keeps_bleed(has_back))
+        plans.append(PagePlan(has_back, copies[:columns * rows]))
+        copies = copies[columns * rows:]
+
+    return plans
+
+
+class CardPreparer:
     '''
-    logger.info('Adding %s', card)
-
-    for side in (card.front, card.back):
-        if side is not None:
-            await asyncio.to_thread(side.load_image)
-
-    await asyncio.to_thread(page.add_image_to_page, card)
-
-
-def count_image_uses(cards: list[DoubleSidedCard]) -> Counter:
-    '''Count how many cards use each side, since a side can be shared e.g by cards with the same back.'''
-    return Counter(
-        id(side)
-        for card in cards
-        for side in (card.front, card.back)
-        if side is not None
-    )
-
-
-def release_card_images(card: DoubleSidedCard, image_uses: Counter) -> None:
-    '''Remove images from memory, once no remaining card needs them.
-
-    Args:
-        card (DoubleSidedCard): Card that has been added to its page(s)
-        image_uses (Counter): Remaining uses of each side, from count_image_uses
+    Prepares the images of cards in background threads, a few cards ahead of when they are needed, and
+    releases them after their last use. Use as a context manager, and call get and release for each side
+    in the order given by plans.
     '''
-    for side in (card.front, card.back):
-        if side is None:
-            continue
+    def __init__(self, plans: list[PagePlan], layout: Layout) -> None:
+        self.layout = layout
+        self.sides = {}
+        self.bleeds = defaultdict(set)
+        # Sides can be shared e.g by cards with the same back
+        self.remaining_uses = Counter()
 
-        image_uses[id(side)] -= 1
+        for plan in plans:
+            for side in plan.sides:
+                self.sides[id(side)] = side
+                self.bleeds[id(side)].add(layout.keeps_bleed(plan.has_back))
+                self.remaining_uses[id(side)] += 1
 
-        if image_uses[id(side)] == 0:
-            side.release_image()
+        self.not_started = iter(self.sides.values())
+        self.preparing = {}
+
+    def __enter__(self) -> 'CardPreparer':
+        self.executor = ThreadPoolExecutor(params.number_of_preparing_workers)
+        self.start_next()
+        return self
+
+    def __exit__(self, *_) -> None:
+        for future in self.preparing.values():
+            future.cancel()
+        self.executor.shutdown(cancel_futures=True)
+
+    def start_next(self) -> None:
+        '''Start preparing more cards, up to the limit of how many can be waiting to be used'''
+        while len(self.preparing) < params.max_prepared_cards:
+            side = next(self.not_started, None)
+            if side is None:
+                break
+            self.preparing[id(side)] = self.executor.submit(prepare_card, side, self.layout, self.bleeds[id(side)])
+
+    async def get(self, side: Card) -> None:
+        '''Wait until side is prepared'''
+        if id(side) in self.preparing:
+            await asyncio.wrap_future(self.preparing[id(side)])
+            del self.preparing[id(side)]
+            self.start_next()
+
+    def release(self, side: Card) -> None:
+        '''Remove images of side from memory if this was its last use'''
+        self.remaining_uses[id(side)] -= 1
+        if self.remaining_uses[id(side)] == 0:
+            side.release_images()
 
 
-async def fill_pages(cards: list[DoubleSidedCard], layout: Layout, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue, pages_with_backs: int) -> None:
+async def fill_pages(plans: list[PagePlan], layout: Layout, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue) -> None:
     '''Add card images to pages and enqueues pages to be saved by background workers concurrently.'''
-    current_page = 1
-    page = None
-    image_uses = count_image_uses(cards)
+    with CardPreparer(plans, layout) as preparer:
+        for number, plan in enumerate(plans, start=1):
+            await page_sem.acquire()
+            page = Page(layout, plan.has_back)
 
-    for card in cards:
-        for _ in range(card.copies):
+            for card in plan.cards:
+                logger.info('Adding %s', card)
+                sides = [side for side in (card.front, card.back) if side is not None]
 
-            if page is None:
-                await page_sem.acquire()
-                page = Page(layout, (current_page <= pages_with_backs))
+                for side in sides:
+                    await preparer.get(side)
 
-            await add_card_to_page(card, page)
+                await asyncio.to_thread(page.add_image_to_page, card)
 
-            if page.is_full:
-                save_queue.put_nowait((page, str(current_page), page_sem))
-                page = None
-                current_page += 1
-                continue
+                for side in sides:
+                    preparer.release(side)
 
-        release_card_images(card, image_uses)
-
-    if page is not None:
-        save_queue.put_nowait((page, str(current_page), page_sem))
+            save_queue.put_nowait((page, str(number), page_sem))
 
 
 def parse_page_name(page_path: Path) -> tuple[int, bool]:
@@ -192,7 +232,7 @@ async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir:
     Returns:
         (list[Path]): Saved pages, in no particular order
     '''
-    pages_with_backs = count_pages_with_backs(cards, layout)
+    plans = plan_pages(cards, layout)
 
     # Create queue and workers for saving pages
     save_queue = asyncio.Queue()
@@ -202,7 +242,7 @@ async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir:
     page_sem = asyncio.Semaphore(params.max_pages_in_memory)
 
     async def fill_and_save_pages():
-        await fill_pages(cards, layout, page_sem, save_queue, pages_with_backs)
+        await fill_pages(plans, layout, page_sem, save_queue)
         await save_queue.join()
 
     filler = asyncio.create_task(fill_and_save_pages())

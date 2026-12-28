@@ -6,7 +6,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
+import src.card_images as card_images
 import src.page_maker as page_maker
+import src.params as params
 from src.card import Card
 from src.layout import Layout
 from src.options import Options
@@ -31,19 +33,21 @@ class TestPageMaker(unittest.TestCase):
         return Card(copies=1, slots=['1'], name=name, id=name, has_bleed=True, image_path=image_path)
 
     def test_only_needed_images_are_in_memory(self):
-        cards = [self.make_card(str(i), 'red') // None for i in range(12)]
+        cards = [self.make_card(str(i), 'red') // None for i in range(30)]
         most_loaded = 0
         add_image_to_page = page_maker.Page.add_image_to_page
 
         def add_and_count(page, card):
             nonlocal most_loaded
-            most_loaded = max(most_loaded, sum(c.front.image is not None for c in cards))
+            most_loaded = max(most_loaded, sum(len(c.front.images) for c in cards))
             add_image_to_page(page, card)
 
         with patch.object(page_maker.Page, 'add_image_to_page', add_and_count):
             self.make_pages(cards)
 
-        self.assertEqual(most_loaded, 1)
+        # Those waiting, and the one being placed
+        self.assertLessEqual(most_loaded, params.max_prepared_cards + 1)
+        self.assertEqual(sum(len(card.front.images) for card in cards), 0)
 
     def test_copies_are_only_resized_once_per_page_type(self):
         double_sided = self.make_card('a', 'red') // self.make_card('back', 'blue')
@@ -51,12 +55,11 @@ class TestPageMaker(unittest.TestCase):
         single_sided = self.make_card('b', 'green') // None
         single_sided.copies = 20
 
-        transform_image = page_maker.Page.transform_image
-        with patch.object(page_maker.Page, 'transform_image', autospec=True, side_effect=transform_image) as transform:
+        with patch('src.card_images.transform_image', side_effect=card_images.transform_image) as transform:
             self.make_pages([double_sided, single_sided])
 
         self.assertEqual(transform.call_count, 4)
-        self.assertEqual(single_sided.front.resized_images, {})
+        self.assertEqual(single_sided.front.images, {})
 
         for name in ('1', '2', '3'):
             with Image.open(self.page_path / f'{name}.jpg') as page:
@@ -86,7 +89,7 @@ class TestPageMaker(unittest.TestCase):
                 self.assertLess(g, 50)
                 self.assertGreater(b, 200)
 
-        self.assertIsNone(back.image)
+        self.assertEqual(back.images, {})
 
     def test_saved_page_has_real_world_size(self):
         self.make_pages([self.make_card('a', 'red') // None])

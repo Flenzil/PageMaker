@@ -1,8 +1,6 @@
 from dataclasses import dataclass, field
-from PIL import Image
 from PIL.Image import Image as PILImageType
 from pathlib import Path
-from src.exceptions import ImageException
 
 
 @dataclass
@@ -21,9 +19,8 @@ class Card:
                                    images, assumed False otherwise.
         image_path (Path):         Path to image on disk
         is_custom (bool):          True if the image belongs to the user, rather than MPCFill.
-        image (PILImageType|None): Card image, only loaded while it is being added to pages.
-        resized_images (dict):     Images ready to be placed on a page, with bleed (True) and without
-                                   (False), kept so that copies of the card don't resize it again.
+        images (dict):             Images ready to be placed on a page, with bleed (True) and without
+                                   (False). Only set while the card is being added to pages.
     '''
     copies: int
     slots: list
@@ -33,34 +30,16 @@ class Card:
     has_bleed: bool
     image_path: Path
     is_custom: bool = False
-    image: PILImageType|None = None
-    resized_images: dict[bool, PILImageType] = field(default_factory=dict, init=False, repr=False)
+    images: dict[bool, PILImageType] = field(default_factory=dict, init=False, repr=False)
 
     def __repr__(self) -> str:
         return self.name
 
-    def load_image(self) -> None:
-        '''Load image from image_path into memory, if it isn't already'''
-        if self.image is not None:
-            return
-
-        try:
-            with Image.open(self.image_path) as file:
-                image = file.copy()
-        except OSError as e:
-            raise ImageException(f'Image for {self.name} is damaged or missing: {self.image_path}') from e
-
-        self.image = image
-
-    def release_image(self) -> None:
-        '''Remove image, and resized versions of it, from memory'''
-        for resized_image in self.resized_images.values():
-            resized_image.close()
-        self.resized_images.clear()
-
-        if self.image is not None:
-            self.image.close()
-            self.image = None
+    def release_images(self) -> None:
+        '''Remove images from memory'''
+        for image in self.images.values():
+            image.close()
+        self.images.clear()
 
     def __floordiv__(self, other: 'Card|None') -> 'DoubleSidedCard':
         return DoubleSidedCard(front=self, back=other)
