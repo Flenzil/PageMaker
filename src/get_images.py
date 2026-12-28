@@ -71,14 +71,14 @@ async def find_image_on_disk(card: Card) -> Path|None:
         except OSError:
             #Never delete the user's own images, they can't be redownloaded
             if card.is_custom:
-                raise Exception(f'Unable to read custom image {path}')
+                raise exceptions.ImageException(f'Unable to read custom image {path}')
 
             #Truncated image, redownload image
             Path.unlink(path)
             break
 
     if card.is_custom:
-        raise Exception(f'Custom image {card.image_path} not found')
+        raise exceptions.ImageException(f'Custom image {card.image_path} not found')
 
     return None
 
@@ -129,7 +129,7 @@ def handle_confirmation_page_response(response_html: str, url: str) -> str:
         url = ''.join([url, f'&confirm={confirm_token}'])
         return url
     else:
-        raise Exception('Unable to handle non-image response')
+        raise exceptions.ImageException('Unable to handle non-image response')
 
 
 async def handle_quota_exceeded_response(session:aiohttp.ClientSession, card: Card, headers: dict) -> bytearray:
@@ -158,7 +158,7 @@ async def handle_quota_exceeded_response(session:aiohttp.ClientSession, card: Ca
         if image_type != 'Unknown':
             return bytearray(base64.b64decode(data))
         else:
-            raise Exception('Scripts endpoint returned non-image data')
+            raise exceptions.ImageException('Scripts endpoint returned non-image data')
 
 
 async def handle_image_response(response: aiohttp.ClientResponse, progress: Progress, task_id: TaskID) -> bytearray|None:
@@ -220,7 +220,7 @@ async def handle_response(response: aiohttp.ClientResponse, progress: Progress, 
             raise exceptions.ConfirmationNeededException()
 
     else:
-        raise Exception(f'Unable to parse response for {response.url}')
+        raise exceptions.ImageException(f'Unable to parse response for {response.url}')
 
 
 def check_image_data(data: bytearray) -> None:
@@ -286,7 +286,7 @@ async def download_image(session: aiohttp.ClientSession, card: Card, progress: P
 
         await asyncio.sleep(min(params.backoff_mult ** attempt, params.MAX_BACKOFF))
 
-    raise Exception(f'Unable to retrieve image for {card}') from last_error
+    raise exceptions.ImageException(f'Unable to retrieve image for {card}') from last_error
 
 
 async def save_image(image: bytearray, card: Card) -> None:

@@ -1,6 +1,9 @@
 from src.cli import parse_options
 from src.card_maker import create_cards
 from src.page_maker import page_maker
+from src.exceptions import PageMakerException
+
+import sys
 
 import src.params as params
 import src.helpers as helpers
@@ -41,4 +44,7 @@ def main(xml=None, argv=None):
     page_maker(options, cards)
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except PageMakerException as e:
+        sys.exit(str(e))

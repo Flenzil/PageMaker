@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from PIL import Image
 from PIL.Image import Image as PILImageType
 from pathlib import Path
+from src.exceptions import ImageException
 
 
 @dataclass
@@ -47,7 +48,7 @@ class Card:
             with Image.open(self.image_path) as file:
                 image = file.copy()
         except OSError as e:
-            raise Exception(f'Image for {self.name} is damaged or missing: {self.image_path}') from e
+            raise ImageException(f'Image for {self.name} is damaged or missing: {self.image_path}') from e
 
         self.image = image
 

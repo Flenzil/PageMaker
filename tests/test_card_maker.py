@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 import src.card_maker
 from src.card import Card
+from src.exceptions import InvalidProjectException
 from tests.mock_xmls import MockXMLs
 from unittest.mock import MagicMock, patch
 
@@ -31,7 +32,7 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 
 
     def test_empty(self):
-        with self.assertRaisesRegex(Exception, 'XML file is empty'):
+        with self.assertRaisesRegex(InvalidProjectException, 'XML file is empty'):
             src.card_maker.get_cards_info_from_xml(MockXMLs().xml_empty())
 
 

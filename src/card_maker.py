@@ -1,6 +1,7 @@
 import questionary
 
 from src.card import Card, DoubleSidedCard
+from src.exceptions import InvalidProjectException
 from src.card_parser import CardParser
 from src.options import Options
 from dataclasses import replace
@@ -135,10 +136,10 @@ def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
         backs_xml = root.find('backs')
         generic_card_back_id_xml = root.findtext('cardback')
     except ET.ParseError:
-        raise Exception('XML file is empty!')
+        raise InvalidProjectException('XML file is empty!')
 
     if cards_xml is None:
-        raise Exception('No cards found.')
+        raise InvalidProjectException('No cards found.')
     else:
         cards = []
         for card_xml in cards_xml.findall("card"):
@@ -154,7 +155,7 @@ def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
             backs.append(back)
 
     if generic_card_back_id_xml is None:
-        raise Exception('Generic card back id is missing.')
+        raise InvalidProjectException('Generic card back id is missing.')
     else:
         generic_card_back_xml = ET.Element('card')
         for tag, text in (

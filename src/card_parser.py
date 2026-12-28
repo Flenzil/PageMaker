@@ -1,4 +1,5 @@
 from src.card import Card
+from src.exceptions import InvalidProjectException
 from pathlib import Path
 
 import xml.etree.ElementTree as ET
@@ -28,19 +29,19 @@ class CardParser:
     def get_id(self) -> str:
         id = self.card_xml.findtext("id")
         if id is None:
-            raise Exception(f"ID missing from {self.get_name()}")
+            raise InvalidProjectException(f"ID missing from {self.get_name()}")
         return id
 
     def get_name(self) -> str:
         name = self.card_xml.findtext("query")
         if name is None:
-            raise Exception("A card is missing query data")
+            raise InvalidProjectException("A card is missing query data")
         return name.title()
 
     def get_slots(self) -> list[str]:
         slots = self.card_xml.findtext("slots")
         if slots is None:
-            raise Exception(f"Slots data missing from {self.get_name()}")
+            raise InvalidProjectException(f"Slots data missing from {self.get_name()}")
         return slots.split(",")
 
     def get_copies(self) -> int:
@@ -49,7 +50,7 @@ class CardParser:
     def get_image_path(self) -> Path:
         image_name = self.card_xml.findtext("name")
         if image_name is None:
-            raise Exception(f"Name data missing from {self.get_name()}")
+            raise InvalidProjectException(f"Name data missing from {self.get_name()}")
 
 
         image_stem = Path(image_name).stem
