@@ -44,6 +44,11 @@ def convert_pixels_to_mm(card_width: float, pixels: int) -> float:
     return pixels * mm_per_pixel
 
 
+def get_dpi(card_width: float) -> int:
+    """Dots per inch at which a card of this width in pixels prints at its real size."""
+    return round(card_width / params.card_width_in_mm * 25.4)
+
+
 def get_all_images_from_folder(path: Path) -> list[str]:
     images = []
     image_exts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tiff', '.webp', '.svg']

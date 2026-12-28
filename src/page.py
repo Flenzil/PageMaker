@@ -4,6 +4,7 @@ from src.card import DoubleSidedCard
 from pathlib import Path
 
 import src.params as params
+import src.helpers as helpers
 from src.cli_args_manager import CLIArgs
 
 class Page():
@@ -330,11 +331,15 @@ class Page():
 
     def save_page(self, filename: Path) -> None:
         ''' Save page to disk and then clear the image data to save memory'''
+        dpi = helpers.get_dpi(self.args.card_width)
+
         if self.page is not None:
             self.page = self.adjust_brightness(self.page)
 
             self.page.save(
                 filename,
+                quality=params.jpeg_quality,
+                dpi=(dpi, dpi),
                 subsampling=0,
                 optimize=False,
                 progressive=False
@@ -349,6 +354,8 @@ class Page():
 
                 self.back.save(
                     f"{filename.parent / filename.stem}_back{filename.suffix}",
+                    quality=params.jpeg_quality,
+                    dpi=(dpi, dpi),
                     subsampling=0,
                     optimize=False,
                     progressive=False

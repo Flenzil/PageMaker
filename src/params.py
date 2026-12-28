@@ -20,6 +20,9 @@ card_widths = {
     "high": card_width_high,
 }
 
+# Quality of saved .jpg pages, Pillow recommends no higher than 95
+jpeg_quality = 95
+
 # Parameters in millimetres
 card_width_in_mm = 63
 spacing_default = 0.15

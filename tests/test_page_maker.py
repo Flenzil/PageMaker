@@ -47,6 +47,13 @@ class TestPageMaker(unittest.TestCase):
 
         self.assertIsNone(back.image)
 
+    def test_saved_page_has_real_world_size(self):
+        page_maker.page_maker(self.args, [make_card('a', 'red') // None])
+
+        with Image.open(self.page_path / '1.jpg') as page:
+            dpi, _ = page.info['dpi']
+            self.assertAlmostEqual(page.width / dpi * 25.4, 210, delta=0.5)
+
     def test_failed_save_raises_instead_of_hanging(self):
         async def failing_save(page, name):
             raise OSError('disk full')
