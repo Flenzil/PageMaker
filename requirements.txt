@@ -39,9 +39,9 @@ multidict==6.6.3
     #   aiohttp
     #   yarl
 pillow==11.3.0
-    # via fpdf2
-pillow-simd==9.5.0.post2
-    # via -r requirements.in
+    # via
+    #   -r requirements.in
+    #   fpdf2
 prompt-toolkit==3.0.51
     # via questionary
 propcache==0.3.2
