@@ -9,6 +9,7 @@ from aiohttp import ClientSession, web
 from PIL import Image
 from rich.progress import Progress
 
+import src.exceptions as exceptions
 import src.get_images as get_images
 import src.params as params
 from src.card import Card
@@ -146,6 +147,23 @@ class TestDownloads(GetImagesTestCase):
         with self.assertRaises(Exception):
             self.download(self.make_card('a'))
         self.assertEqual(len(self.requests), 1)
+
+    def test_failures_are_reported_after_other_downloads_finish(self):
+        self.responses = {'a': [404], 'b': [image_bytes()], 'c': [404]}
+        cards = [self.make_card(id) for id in 'abc']
+
+        with self.assertRaises(exceptions.MissingImagesException) as context:
+            self.run_with_server(get_images.find_images, cards)
+
+        self.assertIn('a (a)', str(context.exception))
+        self.assertIn('c (c)', str(context.exception))
+        self.assertNotIn('b (b)', str(context.exception))
+        self.assertTrue(cards[1].image_path.exists())
+
+    def test_shared_image_is_downloaded_once(self):
+        self.responses = {'a': [image_bytes()]}
+        self.run_with_server(get_images.find_images, [self.make_card('a'), self.make_card('a')])
+        self.assertEqual(self.requests, ['a'])
 
 
 if __name__ == '__main__':

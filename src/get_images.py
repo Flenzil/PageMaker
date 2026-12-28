@@ -322,13 +322,9 @@ async def get_image_from_download_or_disk(
         if card_image is None:
             card_data = await download_image(session, card, progress, task_id)
 
-            if card_data is not None:
-                await save_image(card_data, card)
-                card_image = Image.open(io.BytesIO(card_data))
-                card_image.load()
-            else:
-                card_image = Image.open(params.IMAGE_PATH.parent / "download_failed.jpg")
-                card_image.load()
+            await save_image(card_data, card)
+            card_image = Image.open(io.BytesIO(card_data))
+            card_image.load()
 
         return {card.id : card_image}
     finally:
@@ -346,6 +342,9 @@ async def find_images(cards: list[Card]) -> list[dict[str, PILImageType]]:
     Get images for each card, either by loading from IMAGE_PATH if it exists 
     and then asynchronously downloading and saving the image otherwise. 
     Set up a progress bar to display the downloads.
+
+    If any images can't be found, the rest are still downloaded and saved, so that they
+    don't need to be downloaded again, before raising MissingImagesException.
 
     Args:
         cards (list of Card): list of objects containing card information.
@@ -367,11 +366,24 @@ async def find_images(cards: list[Card]) -> list[dict[str, PILImageType]]:
     async with aiohttp.ClientSession() as session:
         with Progress(*progress_args, transient=True) as progress:
             tasks = []
-            for card in cards:
+            # Cards can share an image, only get it once
+            unique_cards = list({card.id: card for card in cards}.values())
+
+            for card in unique_cards:
                 task_id = progress.add_task(card.name, name=card.name, visible=False)
                 tasks += create_task(session, semaphore, card, progress, task_id)
 
-            return await asyncio.gather(*tasks)
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    errors = {
+        f'{card.name} ({card.id})': result
+        for card, result in zip(unique_cards, results)
+        if isinstance(result, BaseException)
+    }
+    if errors:
+        raise exceptions.MissingImagesException(errors)
+
+    return results
 
 
 def get_card_images(cards: list[Card]) -> dict[str, PILImageType]:
