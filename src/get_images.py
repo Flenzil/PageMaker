@@ -2,6 +2,7 @@ import asyncio
 import aiohttp
 import aiofiles
 import io
+import os
 import re
 import base64
 
@@ -278,11 +279,16 @@ async def download_image(session: aiohttp.ClientSession, card: Card, progress: P
 
 
 async def save_image(image: bytearray, card: Card) -> None:
-    '''Asynchronously save image to IMAGE_PATH'''
-    filename = card.image_path
+    '''
+    Asynchronously save image to IMAGE_PATH. Written to a temporary file first so that
+    an interrupted save never leaves behind a partial image that looks complete.
+    '''
+    temp_path = card.image_path.with_name(f'{card.image_path.name}.part')
 
-    async with aiofiles.open(filename, 'wb') as f:
+    async with aiofiles.open(temp_path, 'wb') as f:
         await f.write(image)
+
+    os.replace(temp_path, card.image_path)
 
 
 async def get_image_from_download_or_disk(
