@@ -3,6 +3,7 @@ import questionary
 from src.card import Card, DoubleSidedCard
 from src.card_parser import CardParser
 from src.cli_args_manager import CLIArgs
+from dataclasses import replace
 from pathlib import Path
 import src.get_images as get_images
 import xml.etree.ElementTree as ET
@@ -254,23 +255,24 @@ def combine_front_and_backs(fronts: list[Card], backs: list[Card], generic_back:
     Returns:
         (list[DoubleSidedCard]): list of DoubleSidedCard objects representin front and back cards
     '''
+    # The first back given for a slot takes priority
+    back_by_slot = {}
+    for back in backs:
+        for slot in back.slots:
+            back_by_slot.setdefault(slot, back)
+
     cards = []
     for front in fronts:
+        # Copies of the same front can have different backs, so group its slots by back
+        groups = {}
+        for slot in front.slots:
+            back = back_by_slot.get(slot, generic_back)
+            groups.setdefault(id(back), (back, []))[1].append(slot)
 
-        back = next(
-            (b for b in backs if (set(front.slots) & set(b.slots))),
-            None 
-        )
-
-        if back is not None:
-            card = front // back
-        elif generic_back is not None:
-            card = front // generic_back
-            card.has_generic_back = True
-        else:
-            card = front // None
-
-        cards.append(card)
+        for back, slots in groups.values():
+            card = replace(front, slots=slots, copies=len(slots)) // back
+            card.has_generic_back = back is not None and back is generic_back
+            cards.append(card)
 
     return cards
 

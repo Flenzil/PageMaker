@@ -76,5 +76,35 @@ class TestAddExtraImages(unittest.TestCase):
         self.assertIs(cards[0].back, custom_back)
 
 
+class TestCombineFrontAndBacks(unittest.TestCase):
+    def make_card(self, name, slots):
+        return Card(copies=len(slots), slots=slots, name=name, id=name, has_bleed=True, image_path=Path(name))
+
+    def combine(self, *args, **kwargs):
+        cards = src.card_maker.combine_front_and_backs(*args, **kwargs)
+        return [(repr(card), card.slots, card.copies, card.has_generic_back) for card in cards]
+
+    def test_copies_with_different_backs(self):
+        front = self.make_card('front', ['0', '1', '2', '3'])
+        backs = [self.make_card('a', ['1']), self.make_card('b', ['0', '2'])]
+
+        self.assertEqual(self.combine([front], backs), [
+            ('front // b', ['0', '2'], 2, False),
+            ('front // a', ['1'], 1, False),
+            ('front', ['3'], 1, False),
+        ])
+        self.assertEqual(self.combine([front], backs, generic_back=self.make_card('generic', ['-1']))[2],
+            ('front // generic', ['3'], 1, True))
+
+    def test_back_shared_by_fronts(self):
+        fronts = [self.make_card('a', ['0', '1']), self.make_card('b', ['2'])]
+        back = self.make_card('back', ['0', '1', '2'])
+
+        self.assertEqual(self.combine(fronts, [back]), [
+            ('a // back', ['0', '1'], 2, False),
+            ('b // back', ['2'], 1, False),
+        ])
+
+
 if __name__ == '__main__':
     unittest.main()
