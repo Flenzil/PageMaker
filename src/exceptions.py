@@ -1,3 +1,6 @@
+class InvalidOptionsException(Exception):
+    '''The chosen options are invalid, or can't be used together'''
+
 class QuotaExceededException(Exception):
     def __init__(self):
         super().__init__()

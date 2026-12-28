@@ -1,4 +1,4 @@
-from src.cli_args_manager import CLIArgsManager
+from src.cli import parse_options
 from src.card_maker import create_cards
 from src.page_maker import page_maker
 
@@ -29,16 +29,16 @@ Typical use case:
 
 def main(xml=None, argv=None):
     # Get command-line arguments
-    args = CLIArgsManager(argv=argv).get_cli_args()
+    options = parse_options(argv)
 
     # Clear out old pages from PAGE_PATH
     helpers.clear_folder(params.PAGE_PATH)
 
     # Create double-sided card objects 
-    cards = create_cards(args, xml=xml)
+    cards = create_cards(options, xml=xml)
 
     # Create and save pages to PAGE_PATH
-    page_maker(args, cards)
+    page_maker(options, cards)
 
 if __name__ == '__main__':
     main()

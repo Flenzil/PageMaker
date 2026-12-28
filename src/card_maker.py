@@ -2,7 +2,7 @@ import questionary
 
 from src.card import Card, DoubleSidedCard
 from src.card_parser import CardParser
-from src.cli_args_manager import CLIArgs
+from src.options import Options
 from dataclasses import replace
 from pathlib import Path
 import src.get_images as get_images
@@ -277,7 +277,7 @@ def combine_front_and_backs(fronts: list[Card], backs: list[Card], generic_back:
     return cards
 
 
-def create_cards(args: CLIArgs, xml = None) -> list[DoubleSidedCard]:
+def create_cards(options: Options, xml = None) -> list[DoubleSidedCard]:
     '''
     Entry point for create_cards.
 
@@ -285,7 +285,7 @@ def create_cards(args: CLIArgs, xml = None) -> list[DoubleSidedCard]:
     from it.
 
     Args:
-        args (CLIArgs): Object containing normalised command-line arguments.
+        options (Options): How the pages are to be made.
 
     Returns:
         list[Card]: List of Card objects, each representing a unique card.
@@ -315,7 +315,7 @@ def create_cards(args: CLIArgs, xml = None) -> list[DoubleSidedCard]:
     assign_image_paths_to_cards(fronts + backs + [generic_back], image_paths)
 
     # Transform fronts and backs into single card objects
-    if args.use_generic_card_backs:
+    if options.use_generic_card_backs:
         cards = combine_front_and_backs(fronts, backs, generic_back=generic_back)
     else:
         cards = combine_front_and_backs(fronts, backs, generic_back=None)

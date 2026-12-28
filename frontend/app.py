@@ -2,13 +2,20 @@ from flask import Flask, render_template, request, send_file
 from livereload import Server
 import src.params as params
 import argparse
-from src.cli_args_manager import CLIArgsManager
+from src.cli import create_parser, parse_options
 
 import src.main
 import io
 import zipfile
 
 app = Flask(__name__)
+
+SLIDERS = {
+    'spacing': {'min': 0, 'max': 2, 'step': 0.1, 'unit': 'mm'},
+    'bleed': {'min': 0, 'max': 5, 'step': 0.005, 'unit': 'mm'},
+    'brightness_adjust': {'min': 0, 'max': 2, 'step': 0.05, 'unit': ''},
+    'crop_mark_size': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
+}
 
 def get_args_from_parser(parser: argparse.ArgumentParser) -> dict[str, dict[str, str]]:
 
@@ -35,10 +42,7 @@ def get_args_from_parser(parser: argparse.ArgumentParser) -> dict[str, dict[str,
         else:
             if not action.dest.endswith('_x') and not action.dest.endswith('_y'):
                 field['type'] = 'range'
-                field['min'] = parser.get_default(f'{action.dest}_min')
-                field['max'] = parser.get_default(f'{action.dest}_max')
-                field['step'] = parser.get_default(f'{action.dest}_step')
-                field['unit'] = parser.get_default(f'{action.dest}_unit')
+                field.update(SLIDERS[action.dest])
 
         if f'{action.dest}_x' in arg_names and f'{action.dest}_y' in arg_names:
             field['type'] += ' split' 
@@ -76,8 +80,7 @@ def extract_args_from_page(page_kwargs: dict) -> list[str]:
 
 @app.route('/', methods=['GET', 'POST'])
 def index():
-    args = CLIArgsManager(argv=[]).create_cli_args()
-    page_kwargs = get_args_from_parser(args)
+    page_kwargs = get_args_from_parser(create_parser())
 
     if request.method == 'POST':
 
@@ -86,7 +89,7 @@ def index():
 
         try:
             # Exits on invalid combinations of options, which would otherwise stop the server
-            CLIArgsManager(argv=args)
+            parse_options(args)
         except SystemExit:
             return 'Invalid combination of options. Note that .pdf output is only available for A4.', 400
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import src.params as params
 import src.helpers as helpers
-from src.cli_args_manager import CLIArgs
+from src.layout import Layout
 
 class Page():
     '''A virtual page onto which the card images are placed
@@ -15,44 +15,25 @@ class Page():
     that the cards print out to the right size. 
 
     Attributes:
-        args (CLIArgs): Object containing all command-line arguments
+        layout (Layout): Sizes, in pixels, of the page and the cards on it
         has_back (bool): True is this page has a back side
         keep_bleed (bool): True if the bleed on cards is not to be cropped off
     '''
-    def __init__(self, args: CLIArgs, has_back: bool=False) -> None:
+    def __init__(self, layout: Layout, has_back: bool=False) -> None:
         '''Initialise the page.
             
         Args:
-            cli_args (CLIArgs): Data class containing command-line arguments from user.
-            is_back (bool): True if this page contains the back side of cards.
+            layout (Layout): Sizes, in pixels, of the page and the cards on it.
+            has_back (bool): True if this page has a back side.
         '''
 
         self.has_back = has_back
-        self.args = args
+        self.layout = layout
 
-        if (self.has_back and not self.args.no_bleed) or self.args.always_bleed:
-            self.keep_bleed = True
-        else:
-            self.keep_bleed = False
+        self.keep_bleed = layout.keeps_bleed(has_back)
 
         #Reset page
         self.clear_page()
-
-
-    def calculate_rows_and_cols(self) -> tuple[int, int]:
-        '''Find the maximum number of rows and columns this page can contain and
-        then calculate the margins
-        '''
-        #Number of rows and columns, set by the page size e.g a4 pages can hold 
-        #3x3 mtg cards.
-        if (not self.args.no_bleed and self.has_back) or self.args.always_bleed:
-            columns = self.args.page_width // (self.args.card_width + 2 * self.args.card_bleed_x + self.args.spacing_x)
-            rows = self.args.page_height // (self.args.card_height + 2 * self.args.card_bleed_y + self.args.spacing_y)
-        else:
-            columns = self.args.page_width // (self.args.card_width + self.args.spacing_x)
-            rows = self.args.page_height // (self.args.card_height + self.args.spacing_y)
-
-        return columns, rows
 
 
     def calculate_margins(self) -> tuple[int, int]:
@@ -62,9 +43,9 @@ class Page():
         margin_x = int(
             0.5
             * (
-                self.args.page_width
-                - self.columns * self.args.card_width
-                - (self.columns - 1) * self.args.spacing_x
+                self.layout.page_width
+                - self.columns * self.layout.card_width
+                - (self.columns - 1) * self.layout.spacing_x
             )
         )
         margin_x = max(params.margin_x_min, margin_x)
@@ -72,9 +53,9 @@ class Page():
         margin_y = int(
             0.5
             * (
-                self.args.page_height
-                - self.rows * self.args.card_height
-                - (self.rows - 1) * self.args.spacing_y
+                self.layout.page_height
+                - self.rows * self.layout.card_height
+                - (self.rows - 1) * self.layout.spacing_y
             )
         )
         margin_y = max(params.margin_y_min, margin_y)
@@ -88,7 +69,7 @@ class Page():
         self.back = None
         self.is_empty = True
         self.is_full = False
-        self.columns, self.rows = self.calculate_rows_and_cols()
+        self.columns, self.rows = self.layout.grid_size(with_bleed=self.keep_bleed)
         self.margin_x, self.margin_y = self.calculate_margins()
         self.current_row = 0
         self.current_col = 0
@@ -107,17 +88,17 @@ class Page():
             y (int): y pixel position of top left corner of card
         '''
 
-        x_b = x + self.args.card_bleed_x
-        y_b = y + self.args.card_bleed_y
+        x_b = x + self.layout.card_bleed_x
+        y_b = y + self.layout.card_bleed_y
         crop_marks = [
             (x_b, y_b),
-            (x_b + self.args.card_width, y_b),
-            (x_b, y_b + self.args.card_height),
-            (x_b + self.args.card_width, y_b + self.args.card_height),
+            (x_b + self.layout.card_width, y_b),
+            (x_b, y_b + self.layout.card_height),
+            (x_b + self.layout.card_width, y_b + self.layout.card_height),
         ]
 
-        crop_mark_size = max(2, self.args.crop_mark_size)
-        outline_width = max(2, self.args.crop_mark_size // 4)
+        crop_mark_size = max(2, self.layout.crop_mark_size)
+        outline_width = max(2, self.layout.crop_mark_size // 4)
 
         draw = ImageDraw.Draw(page)
         ch = crop_mark_size // 2
@@ -133,11 +114,11 @@ class Page():
 
     def adjust_brightness(self, image: PILImageType) -> PILImageType:
         '''Adjust brightness of card image'''
-        if self.args.brightness_adjust == 1:
+        if self.layout.brightness_adjust == 1:
             return image
 
         #Define look-up table
-        lut = [min(255, int(i * self.args.brightness_adjust)) for i in range(256)] * 3
+        lut = [min(255, int(i * self.layout.brightness_adjust)) for i in range(256)] * 3
         image = image.point(lut)
 
         return image
@@ -156,19 +137,19 @@ class Page():
         if self.keep_bleed:
             x = (
                 self.margin_x
-                - self.columns * self.args.card_bleed_x
+                - self.columns * self.layout.card_bleed_x
                 + current_col
-                * (self.args.card_width + 2 * self.args.card_bleed_x + self.args.spacing_x)
+                * (self.layout.card_width + 2 * self.layout.card_bleed_x + self.layout.spacing_x)
             )
             y = (
                 self.margin_y
-                - self.rows * self.args.card_bleed_y
+                - self.rows * self.layout.card_bleed_y
                 + self.current_row
-                * (self.args.card_height + 2 * self.args.card_bleed_y + self.args.spacing_y)
+                * (self.layout.card_height + 2 * self.layout.card_bleed_y + self.layout.spacing_y)
             )
         else:
-            x = self.margin_x + current_col * (self.args.card_width + self.args.spacing_x)
-            y = self.margin_y + self.current_row * (self.args.card_height + self.args.spacing_y)
+            x = self.margin_x + current_col * (self.layout.card_width + self.layout.spacing_x)
+            y = self.margin_y + self.current_row * (self.layout.card_height + self.layout.spacing_y)
 
         return x, y
 
@@ -188,32 +169,32 @@ class Page():
         '''
         if has_bleed:
             target_size = (
-                    self.args.card_width + 2 * self.args.mpcfill_bleed,
-                    self.args.card_height + 2 * self.args.mpcfill_bleed,
+                    self.layout.card_width + 2 * self.layout.mpcfill_bleed,
+                    self.layout.card_height + 2 * self.layout.mpcfill_bleed,
                 )
         else:
-            target_size = (self.args.card_width, self.args.card_height)
+            target_size = (self.layout.card_width, self.layout.card_height)
 
         if self.keep_bleed and has_bleed:
-            left = self.args.card_crop_x
-            right = self.args.card_width + 2 * self.args.mpcfill_bleed - self.args.card_crop_x
-            upper = self.args.card_crop_y
-            lower = self.args.card_height + 2 * self.args.mpcfill_bleed - self.args.card_crop_y
+            left = self.layout.card_crop_x
+            right = self.layout.card_width + 2 * self.layout.mpcfill_bleed - self.layout.card_crop_x
+            upper = self.layout.card_crop_y
+            lower = self.layout.card_height + 2 * self.layout.mpcfill_bleed - self.layout.card_crop_y
         elif self.keep_bleed and not has_bleed:
-            left = -self.args.card_bleed_x
-            right = self.args.card_width + self.args.card_bleed_x
-            upper = -self.args.card_bleed_y
-            lower = self.args.card_height + self.args.card_bleed_y
+            left = -self.layout.card_bleed_x
+            right = self.layout.card_width + self.layout.card_bleed_x
+            upper = -self.layout.card_bleed_y
+            lower = self.layout.card_height + self.layout.card_bleed_y
         elif not self.keep_bleed and has_bleed:
-            left = self.args.mpcfill_bleed
-            right = self.args.card_width + self.args.mpcfill_bleed
-            upper = self.args.mpcfill_bleed
-            lower = self.args.card_height + self.args.mpcfill_bleed
+            left = self.layout.mpcfill_bleed
+            right = self.layout.card_width + self.layout.mpcfill_bleed
+            upper = self.layout.mpcfill_bleed
+            lower = self.layout.card_height + self.layout.mpcfill_bleed
         else:
             left = 0
-            right = self.args.card_width
+            right = self.layout.card_width
             upper = 0
-            lower = self.args.card_height
+            lower = self.layout.card_height
 
         if image.mode != 'RGB':
             image = image.convert('RGB')
@@ -302,13 +283,13 @@ class Page():
         if self.page is None:
             self.page = Image.new(
                 mode='RGB',
-                size=(self.args.page_width, self.args.page_height),
+                size=(self.layout.page_width, self.layout.page_height),
                 color=(255,255,255)
             )
         if self.has_back and self.back is None:
             self.back = Image.new(
                 mode='RGB',
-                size=(self.args.page_width, self.args.page_height),
+                size=(self.layout.page_width, self.layout.page_height),
                 color=(255,255,255) 
             )
 
@@ -329,7 +310,7 @@ class Page():
 
     def save_page(self, filename: Path) -> None:
         ''' Save page to disk and then clear the image data to save memory'''
-        dpi = helpers.get_dpi(self.args.card_width)
+        dpi = helpers.get_dpi(self.layout.card_width)
 
         if self.page is not None:
             self.page = self.adjust_brightness(self.page)

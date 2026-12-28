@@ -9,7 +9,8 @@ from PIL import Image
 import src.page_maker as page_maker
 import src.params as params
 from src.card import Card
-from src.cli_args_manager import CLIArgsManager
+from src.layout import Layout
+from src.options import Options
 
 
 class TestPageMaker(unittest.TestCase):
@@ -25,7 +26,7 @@ class TestPageMaker(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-        self.args = CLIArgsManager(['--quality', 'low']).get_cli_args()
+        self.options = Options(quality='low')
 
     def make_card(self, name, colour):
         image_path = self.image_path / f'{name}.png'
@@ -43,7 +44,7 @@ class TestPageMaker(unittest.TestCase):
             add_image_to_page(page, card)
 
         with patch.object(page_maker.Page, 'add_image_to_page', add_and_count):
-            page_maker.page_maker(self.args, cards)
+            page_maker.page_maker(self.options, cards)
 
         self.assertEqual(most_loaded, 1)
 
@@ -55,7 +56,7 @@ class TestPageMaker(unittest.TestCase):
 
         transform_image = page_maker.Page.transform_image
         with patch.object(page_maker.Page, 'transform_image', autospec=True, side_effect=transform_image) as transform:
-            page_maker.page_maker(self.args, [double_sided, single_sided])
+            page_maker.page_maker(self.options, [double_sided, single_sided])
 
         self.assertEqual(transform.call_count, 4)
         self.assertEqual(single_sided.front.resized_images, {})
@@ -71,13 +72,13 @@ class TestPageMaker(unittest.TestCase):
         card.image_path.write_bytes(card.image_path.read_bytes()[:60])
 
         with self.assertRaisesRegex(Exception, 'a.png'):
-            page_maker.page_maker(self.args, [card // None])
+            page_maker.page_maker(self.options, [card // None])
 
     def test_back_shared_by_two_fronts_is_printed_on_both(self):
         back = self.make_card('back', 'blue')
         cards = [self.make_card('a', 'red') // back, self.make_card('b', 'green') // back]
 
-        page_maker.page_maker(self.args, cards)
+        page_maker.page_maker(self.options, cards)
 
         with Image.open(self.page_path / '1_back.jpg') as page:
             width, height = page.size
@@ -91,16 +92,16 @@ class TestPageMaker(unittest.TestCase):
         self.assertIsNone(back.image)
 
     def test_saved_page_has_real_world_size(self):
-        page_maker.page_maker(self.args, [self.make_card('a', 'red') // None])
+        page_maker.page_maker(self.options, [self.make_card('a', 'red') // None])
 
         with Image.open(self.page_path / '1.jpg') as page:
             dpi, _ = page.info['dpi']
             self.assertAlmostEqual(page.width / dpi * 25.4, 210, delta=0.5)
 
     def test_pdf_page_is_a4(self):
-        self.args.kwargs['save_as_pdf'] = True
+        options = Options(quality='low', save_as_pdf=True)
         with patch.object(page_maker, 'save_pages_as_pdf') as save_pages_as_pdf:
-            page_maker.page_maker(self.args, [self.make_card('a', 'red') // None])
+            page_maker.page_maker(options, [self.make_card('a', 'red') // None])
 
         self.assertEqual(save_pages_as_pdf.call_args.kwargs['width'], 210)
         self.assertEqual(save_pages_as_pdf.call_args.kwargs['height'], 297)
@@ -114,7 +115,7 @@ class TestPageMaker(unittest.TestCase):
         card.copies = 60
 
         async def run():
-            await asyncio.wait_for(page_maker.create_pages(self.args, [card // None]), timeout=30)
+            await asyncio.wait_for(page_maker.create_pages(Layout.from_options(self.options), [card // None]), timeout=30)
 
         with patch.object(page_maker, 'save_pages', failing_save):
             with self.assertRaisesRegex(OSError, 'disk full'):

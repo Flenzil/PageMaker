@@ -5,7 +5,8 @@ from collections import Counter
 from pathlib import Path
 from src.page import Page 
 from src.card import DoubleSidedCard
-from src.cli_args_manager import CLIArgs
+from src.layout import Layout
+from src.options import Options
 from typing import Callable
 
 import src.params as params
@@ -64,7 +65,7 @@ def release_card_images(card: DoubleSidedCard, image_uses: Counter) -> None:
             side.release_image()
 
 
-async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue, pages_with_backs: int) -> None:
+async def fill_pages(cards: list[DoubleSidedCard], layout: Layout, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue, pages_with_backs: int) -> None:
     '''Add card images to pages and enqueues pages to be saved by background workers concurrently.'''
     current_page = 1
     page = None
@@ -75,9 +76,7 @@ async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyn
 
             if page is None:
                 await page_sem.acquire()
-                page = Page(args, (current_page <= pages_with_backs))
-
-            #page = pages[current_page - 1]
+                page = Page(layout, (current_page <= pages_with_backs))
 
             await add_card_to_page(card, page)
 
@@ -166,70 +165,31 @@ async def shut_down_workers(workers: list[asyncio.Task]) -> None:
     await asyncio.gather(*workers, return_exceptions=True)
 
 
-def initialise_pages(args: CLIArgs, total_pages: int, pages_with_backs: int) -> list[Page]:
-    '''Create list of blank Pages'''
-    pages = [
-        Page(args, has_back=(i < pages_with_backs))
-        for i in range(total_pages)
-    ]
-
-    return pages
-
-
-def calculate_number_of_pages(cards: list[DoubleSidedCard], args: CLIArgs) -> tuple[int, int]:
+def count_pages_with_backs(cards: list[DoubleSidedCard], layout: Layout) -> int:
     '''
-    The number of pages is nontrivial since the bleed on cards, defined at runtime, 
-    may cause less cards to be able to fit on pages with backs than on pages without backs.
+    Number of pages that need a back side, given that cards with backs are placed first.
 
     Args:
-        card (Card): List of card object containing card information
-        args (CLIArgs): Instance of data class containing normalised command-line arguments
-
-    Returns:
-        (int): Total number of pages
-        (int): Number of pages that have back sides
+        cards (list[DoubleSidedCard]): List of card objects containing card information
+        layout (Layout): Sizes of the page and the cards on it
     '''
-    cards_with_backs = sum((card.back is not None) * card.copies for card in cards)
-    total_cards = sum(card.copies for card in cards)
+    cards_with_backs = sum(card.copies for card in cards if card.back is not None)
+    if cards_with_backs == 0:
+        return 0
 
-    if args.always_bleed:
-        cards_with_bleed = total_cards
-    elif args.no_bleed:
-        cards_with_bleed = 0
-    else:
-        cards_with_bleed = cards_with_backs
-
-    cols_with_bleed = args.page_width // (args.card_width + 2 * args.card_bleed_x + args.spacing_x)
-    rows_with_bleed = args.page_height // (args.card_height + 2 * args.card_bleed_y + args.spacing_y)
-
-    cols = args.page_width // (args.card_width + args.spacing_x)
-    rows = args.page_height // (args.card_height + args.spacing_y)
-
-    page_capacity_bleed = cols_with_bleed * rows_with_bleed
-    page_capacity = cols * rows
-
-    pages_with_bleed = helpers.ceiling_divide(cards_with_bleed, page_capacity_bleed)
-    pages_without_bleed = helpers.ceiling_divide(total_cards - pages_with_bleed * page_capacity_bleed, page_capacity)
-
-    pages_with_backs = helpers.ceiling_divide(cards_with_backs, page_capacity_bleed)
-    total_pages = int(pages_with_bleed + pages_without_bleed)
-
-    return total_pages, pages_with_backs
+    columns, rows = layout.grid_size(with_bleed=True)
+    return helpers.ceiling_divide(cards_with_backs, columns * rows)
 
 
-async def create_pages(args: CLIArgs, cards: list[DoubleSidedCard]) -> None:
+async def create_pages(layout: Layout, cards: list[DoubleSidedCard]) -> None:
     '''Creates pages and asynchronously populates them with card images, then saves them as a jpg
     using a producer-consumer system. 
 
     Args:
-        args (ArgumentParser): Object containing command-line arguments.
+        layout (Layout): Sizes of the page and the cards on it
         cards (list of Card): list of Card objects
     '''
-    # Precalculate number of pages
-    total_pages, pages_with_backs = calculate_number_of_pages(cards, args)
-
-    # Create blank pages
-    #pages = initialise_pages(args, total_pages, pages_with_backs)
+    pages_with_backs = count_pages_with_backs(cards, layout)
 
     # Create queue and workers for saving pages
     save_queue = asyncio.Queue()
@@ -238,7 +198,7 @@ async def create_pages(args: CLIArgs, cards: list[DoubleSidedCard]) -> None:
     page_sem = asyncio.Semaphore(params.max_pages_in_memory)
 
     async def fill_and_save_pages():
-        await fill_pages(cards, args, page_sem, save_queue, pages_with_backs)
+        await fill_pages(cards, layout, page_sem, save_queue, pages_with_backs)
         await save_queue.join()
 
     filler = asyncio.create_task(fill_and_save_pages())
@@ -255,13 +215,15 @@ async def create_pages(args: CLIArgs, cards: list[DoubleSidedCard]) -> None:
         await shut_down_workers([filler, *savers])
 
 
-def page_maker(args: CLIArgs, cards: list[DoubleSidedCard]):
+def page_maker(options: Options, cards: list[DoubleSidedCard]) -> None:
     '''Entry point for page_maker'''
-    asyncio.run(create_pages(args, cards))
-    
-    # Optionally save images as .pdf
-    if args.save_as_pdf:
-        page_width_in_mm = round(helpers.convert_pixels_to_mm(args.card_width, args.page_width))
-        page_height_in_mm = round(helpers.convert_pixels_to_mm(args.card_width, args.page_height))
-        save_pages_as_pdf(width=page_width_in_mm, height=page_height_in_mm, collate=args.collate_back_pages)
+    layout = Layout.from_options(options)
+    asyncio.run(create_pages(layout, cards))
 
+    # Optionally save images as .pdf
+    if options.save_as_pdf:
+        save_pages_as_pdf(
+            width=round(helpers.convert_pixels_to_mm(layout.card_width, layout.page_width)),
+            height=round(helpers.convert_pixels_to_mm(layout.card_width, layout.page_height)),
+            collate=options.collate_back_pages
+        )
