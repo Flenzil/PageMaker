@@ -1,6 +1,7 @@
 import fpdf
 import asyncio
 
+from collections import Counter
 from src.page import Page 
 from src.card import DoubleSidedCard
 from src.cli_args_manager import CLIArgs
@@ -38,20 +39,40 @@ async def add_card_to_page(card: DoubleSidedCard, page: Page) -> None:
     await asyncio.to_thread(page.add_image_to_page, card)
 
 
-def release_card_images(card: DoubleSidedCard):
-    '''Close pillow images after they have been added to pages to release memory'''
-    if card.front is not None and card.front.image is not None:
-        card.front.image.close()
-        card.front.image = None
-    if card.back is not None and card.back.image is not None and not card.has_generic_back:
-        card.back.image.close()
-        card.back.image = None
+def count_image_uses(cards: list[DoubleSidedCard]) -> Counter:
+    '''Count how many cards use each image, since an image can be shared e.g by cards with the same back.'''
+    return Counter(
+        id(side.image)
+        for card in cards
+        for side in (card.front, card.back)
+        if side is not None and side.image is not None
+    )
+
+
+def release_card_images(card: DoubleSidedCard, image_uses: Counter) -> None:
+    '''Close pillow images to release memory, once no remaining card needs them.
+
+    Args:
+        card (DoubleSidedCard): Card that has been added to its page(s)
+        image_uses (Counter): Remaining uses of each image, from count_image_uses
+    '''
+    for side in (card.front, card.back):
+        if side is None or side.image is None:
+            continue
+
+        image_key = id(side.image)
+        image_uses[image_key] -= 1
+
+        if image_uses[image_key] == 0:
+            side.image.close()
+            side.image = None
 
 
 async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue, pages_with_backs: int) -> None:
     '''Add card images to pages and enqueues pages to be saved by background workers concurrently.'''
     current_page = 1
     page = None
+    image_uses = count_image_uses(cards)
 
     for card in cards:
         for _ in range(card.copies):
@@ -70,7 +91,7 @@ async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyn
                 current_page += 1
                 continue
 
-        release_card_images(card)
+        release_card_images(card, image_uses)
 
     if page is not None:
         save_queue.put_nowait((page, str(current_page), page_sem))
