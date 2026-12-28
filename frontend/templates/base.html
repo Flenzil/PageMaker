@@ -5,25 +5,22 @@
   </head>
   <body>
 
-    <h1>it is the page maker</h1>
+    <header>
+      <h1>it is the page maker</h1>
+      <div id="dark-mode-container">
+        {% include "dark-mode.html" %}
+      </div>
+    </header>
 
-    <div id="dark-mode-container">
-      {% include "dark-mode.html" %}
-    </div>
-
-    <div id="inputs-and-preview-container">
-      <div id="inputs" >
-          {% include "inputs.html" %}
+    <main>
+      <div id="controls">
+        {% include "inputs.html" %}
+        {% include "submit.html" %}
       </div>
       <div id="preview-container">
         {% include "preview.html" %}
       </div>
-
-    </div>
-
-    <div id="submit">
-      {% include "submit.html" %}
-    </div>
+    </main>
 
   </body>
   <footer>

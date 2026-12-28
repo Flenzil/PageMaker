@@ -3,18 +3,16 @@ import { request, sendForm, showError } from "./api.js";
 const POLL_MILLISECONDS = 400;
 
 const submitButton = document.getElementById("submit-button");
-const progress = document.getElementById("progress");
 const progressBar = document.getElementById("progress-bar");
 const progressFill = document.getElementById("progress-fill");
 const progressText = document.getElementById("progress-text");
 const downloadLink = document.getElementById("download-link");
 
 const STAGES = {
-  waiting: () => "Waiting for other pages to finish",
+  waiting: () => "Waiting to start",
   images: ({ done, total }) => `Getting images ${done}/${total}`,
   pages: ({ done, total }) => `Making pages ${done}/${total}`,
   zipping: () => "Zipping",
-  done: () => "Done!",
 };
 
 function showProgress(job) {
@@ -28,15 +26,19 @@ function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+function setBusy(busy) {
+  submitButton.hidden = busy;
+  progressBar.hidden = !busy;
+}
+
 async function makePages() {
   showError(null);
   downloadLink.hidden = true;
-  submitButton.classList.add("busy");
-  submitButton.textContent = "Making pages...";
+  showProgress({ stage: "waiting" });
+  setBusy(true);
 
   try {
     let job = await sendForm("/jobs");
-    progress.hidden = false;
 
     while (job.stage !== "done") {
       if (job.stage === "failed") {
@@ -47,22 +49,20 @@ async function makePages() {
       job = await request(`/jobs/${job.id}`);
     }
 
-    showProgress(job);
     downloadLink.href = `/jobs/${job.id}/pages`;
     downloadLink.hidden = false;
     downloadLink.click();
   } catch (error) {
-    progress.hidden = true;
     showError(error.message);
   } finally {
-    submitButton.classList.remove("busy");
-    submitButton.textContent = "Make pages";
+    setBusy(false);
   }
 }
 
 document.getElementById("input-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!submitButton.classList.contains("busy")) {
+  // Can also be submitted with the enter key
+  if (progressBar.hidden && !submitButton.disabled) {
     makePages();
   }
 });

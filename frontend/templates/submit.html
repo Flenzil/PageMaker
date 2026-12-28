@@ -6,12 +6,14 @@
 
 <p id="error" role="alert" hidden></p>
 
-<button id="submit-button" class="chunky-button" form="input-form" disabled>Make pages</button>
+<div id="actions">
+  <button id="submit-button" class="chunky-button" form="input-form" disabled>Make pages</button>
 
-<div id="progress" hidden>
-  <div id="progress-bar" role="progressbar" aria-labelledby="progress-text" aria-valuemin="0" aria-valuemax="100">
+  <!-- Takes the place of the button while pages are being made -->
+  <div id="progress-bar" role="progressbar" aria-labelledby="progress-text" aria-valuemin="0" aria-valuemax="100" hidden>
     <div id="progress-fill"></div>
+    <span id="progress-text" role="status"></span>
   </div>
-  <span id="progress-text" role="status"></span>
-  <a id="download-link" class="chunky-button" hidden>Download pages</a>
+
+  <a id="download-link" class="chunky-button" hidden>Download again</a>
 </div>
