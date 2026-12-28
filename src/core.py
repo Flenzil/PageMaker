@@ -42,6 +42,26 @@ def read_project(xml_file) -> Project:
     return Project(fronts, backs, generic_back)
 
 
+def add_custom_images(
+    project: Project, image_pairs: Mapping[str, str|None], image_dir: Path|None = None
+) -> Project:
+    '''
+    Add the user's own images to a project as cards.
+
+    Args:
+        project (Project): Project to add to, which isn't changed
+        image_pairs (Mapping[str, str|None]): Maps each front to its back, or to None for no back. A front
+                           is either the file name of an image or the id of one of project.fronts, to give
+                           that card a new back.
+        image_dir (Path|None): Folder containing the images, CUSTOM_IMAGE_PATH if None
+    '''
+    fronts, backs = card_maker.create_custom_cards(
+        image_pairs, project.fronts, image_dir or params.CUSTOM_IMAGE_PATH
+    )
+    # Custom backs come first so that they replace any existing back for the same slots
+    return Project(project.fronts + fronts, backs + project.backs, project.generic_back)
+
+
 def build_pages(
     project: Project,
     options: Options,
@@ -59,10 +79,9 @@ def build_pages(
         options (Options): How to make the pages
         output_dir (Path): Folder to save the pages to, created if needed. Use a different one for each
                            call that can happen at the same time.
-        custom_image_pairs (Mapping[str, str|None]|None): The user's own images to add as cards. Maps each
-                           front to its back, or to None for no back. A front is either the file name of an
-                           image or the id of one of project.fronts, to give that card a new back.
-        custom_image_dir (Path|None): Folder containing those images, CUSTOM_IMAGE_PATH if None
+        custom_image_pairs (Mapping[str, str|None]|None): The user's own images to add as cards, see
+                           add_custom_images
+        custom_image_dir (Path|None): Folder containing those images
         show_progress (bool): Show progress of downloads in the terminal
         on_progress (Callable): Called with 'images' or 'pages', how many of them are done, and the total
 
@@ -72,20 +91,16 @@ def build_pages(
     def progress_of(stage: str) -> Callable[[int, int], None]|None:
         return None if on_progress is None else partial(on_progress, stage)
 
-    custom_fronts, custom_backs = card_maker.create_custom_cards(
-        custom_image_pairs or {}, project.fronts, custom_image_dir or params.CUSTOM_IMAGE_PATH
-    )
+    if custom_image_pairs:
+        project = add_custom_images(project, custom_image_pairs, custom_image_dir)
 
-    fronts = project.fronts + custom_fronts
-    # Custom backs come first so that they replace any existing back for the same slots
-    backs = custom_backs + project.backs
     generic_back = project.generic_back if options.use_generic_card_backs else None
 
-    sides = fronts + backs + ([generic_back] if generic_back is not None else [])
+    sides = project.fronts + project.backs + ([generic_back] if generic_back is not None else [])
     image_paths = get_images.get_card_images(sides, show_progress, progress_of('images'))
     card_maker.assign_image_paths_to_cards(sides, image_paths)
     get_images.trim_image_cache(keep=image_paths.values())
 
-    cards = card_maker.combine_and_sort(fronts, backs, generic_back)
+    cards = card_maker.combine_and_sort(project.fronts, project.backs, generic_back)
 
     return make_pages(options, cards, output_dir, progress_of('pages'))
