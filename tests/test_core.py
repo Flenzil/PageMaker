@@ -63,6 +63,12 @@ class TestBuildPages(unittest.TestCase):
         self.assertGreater(g, 200)
         self.assertLess(b, 50)
 
+    def test_images_of_other_projects_are_kept(self):
+        other = self.image_path / 'other (other).png'
+        self.save_image(other, 'white')
+        self.build()
+        self.assertTrue(other.exists())
+
     def test_missing_custom_image(self):
         with self.assertRaisesRegex(ImageException, 'nothing.png'):
             self.build(custom_image_pairs={'nothing.png': None}, custom_image_dir=self.custom_dir)

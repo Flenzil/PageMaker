@@ -4,13 +4,14 @@ import aiofiles
 import io
 import os
 import re
+import time
 import uuid
 import base64
 import logging
 
 from PIL import Image
 from pathlib import Path
-from typing import Coroutine
+from typing import Coroutine, Iterable
 from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeRemainingColumn, DownloadColumn, TaskID
 from src.card import Card
 
@@ -32,6 +33,42 @@ def check_image_readable(path: Path) -> None:
     '''Raise OSError if path is missing or isn't an image. Does not decode the image.'''
     with Image.open(path):
         pass
+
+
+def trim_image_cache(keep: Iterable[Path]) -> None:
+    '''
+    Remove the least recently used images from IMAGE_PATH until it is within image_cache_max_gb.
+
+    Args:
+        keep (Iterable[Path]): Images to never remove. Those used recently are also kept.
+    '''
+    keep = set(keep)
+    max_size = params.image_cache_max_gb * 1000 ** 3
+    newest_removable = time.time() - params.image_cache_min_age
+    total_size = 0
+    removable = []
+
+    for path in params.IMAGE_PATH.iterdir():
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            # Removed or renamed by another run
+            continue
+
+        total_size += stat.st_size
+        if path.is_file() and path not in keep and stat.st_mtime < newest_removable:
+            removable.append((stat.st_mtime, stat.st_size, path))
+
+    for _, size, path in sorted(removable):
+        # Downloads that were interrupted are never of use
+        if total_size <= max_size and path.suffix != '.part':
+            continue
+
+        try:
+            path.unlink(missing_ok=True)
+            total_size -= size
+        except OSError as e:
+            logger.warning('Unable to remove old image %s: %s', path, e)
 
 
 async def find_image_on_disk(card: Card) -> Path|None:
@@ -67,6 +104,9 @@ async def find_image_on_disk(card: Card) -> Path|None:
     for path in paths:
         try:
             await asyncio.to_thread(check_image_readable, path)
+            if not card.is_custom:
+                # Mark as recently used, see trim_image_cache
+                os.utime(path)
             return path
 
         except FileNotFoundError:

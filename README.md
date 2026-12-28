@@ -41,9 +41,6 @@ python -m src.main
 ```
 
 
-The script will first check if the `data/images` folder has any cards left over from a previous 
-run that are not in the current `cards.xml` and will remove them. 
-
 If there any images in `data/custom images`, a prompt will appear asking if you want to add the 
 images found there to the project as front side or back side cards. If back side is chosen, a prompt
 will then appear asking which card will the be the front side of that card, producing a list of 
@@ -51,7 +48,9 @@ all cards found in `cards.xml` as well as other images inside `data/custom image
 even replace the back sides of cards that already have a back in `cards.xml`.
 
 Then it will download any missing images of cards in `cards.xml` into `data/images`, creating the 
-folder if necessary.
+folder if necessary. Images are kept there, so cards that were used before don't need to be downloaded
+again. Once they take up more than 5GB, the least recently used are removed. This limit is
+`image_cache_max_gb` in `params.py`. It is always safe to empty the folder yourself between runs.
 
 Developers can create a `params_local.py` in the `src` folder to override parameters in `params.py` without overwriting the original.
 

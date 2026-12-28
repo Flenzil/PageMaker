@@ -34,11 +34,6 @@ class Project:
     backs: list[Card]
     generic_back: Card
 
-    @property
-    def cards(self) -> list[Card]:
-        '''Both sides of every card'''
-        return self.fronts + self.backs + [self.generic_back]
-
 
 def read_project(xml_file) -> Project:
     '''Read project from the path of, or an open, MPCFill xml file'''
@@ -83,6 +78,7 @@ def build_pages(
     sides = fronts + backs + ([generic_back] if generic_back is not None else [])
     image_paths = get_images.get_card_images(sides, show_progress)
     card_maker.assign_image_paths_to_cards(sides, image_paths)
+    get_images.trim_image_cache(keep=image_paths.values())
 
     cards = card_maker.combine_front_and_backs(fronts, backs, generic_back)
 

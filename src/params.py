@@ -76,6 +76,11 @@ download_chunk_size = 1024 * 256
 max_simultaneous_downloads = 10
 
 
+# Downloaded images are kept for later runs. Once they take up more than this, the least recently
+# used are removed, except those used too recently, as another run may still need them.
+image_cache_max_gb = 5
+image_cache_min_age = 60 * 60 # seconds
+
 # Amount of threads preparing (decoding and resizing) card images, and how many prepared cards
 # can be waiting in memory to be placed on a page
 number_of_preparing_workers = 4

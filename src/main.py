@@ -3,7 +3,6 @@ import sys
 
 import src.helpers as helpers
 import src.params as params
-from src.card_maker import remove_old_images
 from src.cli import ask_custom_image_pairs, parse_options
 from src.core import build_pages, read_project
 from src.exceptions import PageMakerException
@@ -37,9 +36,8 @@ def main(xml=None, argv=None):
     options = parse_options(argv)
     project = read_project(params.XML_PATH / 'cards.xml' if xml is None else xml)
 
-    # Clear out pages and images from previous runs, except images that are needed again
+    # Clear out pages from previous runs
     helpers.clear_folder(params.PAGE_PATH)
-    remove_old_images(exceptions=project.cards)
 
     custom_images = helpers.get_all_images_from_folder(params.CUSTOM_IMAGE_PATH)
     custom_image_pairs = ask_custom_image_pairs(custom_images, project.fronts)

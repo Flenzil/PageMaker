@@ -114,17 +114,6 @@ def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
     return cards, backs, generic_card_back
 
 
-def remove_old_images(exceptions: list[Card]):
-    '''
-    Removes images from IMAGE_PATH, except those in exceptions.
-    '''
-    image_paths = [card.image_path for card in exceptions]
-    if params.IMAGE_PATH.is_dir():
-        for image in params.IMAGE_PATH.iterdir():
-            if image not in image_paths:
-                image.unlink()
-
-
 def assign_image_paths_to_cards(cards: list[Card], image_paths: dict[str, Path]) -> None:
     '''
     Points cards at their images on disk, which may have a different file extension than expected.

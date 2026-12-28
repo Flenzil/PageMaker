@@ -1,6 +1,8 @@
 import asyncio
 import io
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -81,6 +83,56 @@ class TestFindImageOnDisk(GetImagesTestCase):
 
         with self.assertRaisesRegex(Exception, 'not found'):
             asyncio.run(get_images.find_image_on_disk(card))
+
+
+class TestTrimImageCache(GetImagesTestCase):
+    def setUp(self):
+        super().setUp()
+        patcher = patch.object(params, 'image_cache_max_gb', 250 / 1000 ** 3)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def add_file(self, name, hours_old):
+        path = self.image_path / name
+        path.write_bytes(b'x' * 100)
+        used = time.time() - hours_old * 60 * 60
+        os.utime(path, (used, used))
+        return path
+
+    def trim(self, keep=()):
+        get_images.trim_image_cache(keep)
+        return sorted(path.name for path in self.image_path.iterdir())
+
+    def test_removes_least_recently_used(self):
+        for name, hours_old in (('a', 3), ('b', 5), ('c', 2), ('d', 4)):
+            self.add_file(name, hours_old)
+        self.assertEqual(self.trim(), ['a', 'c'])
+
+    def test_removes_nothing_within_limit(self):
+        self.add_file('a', 1000)
+        self.add_file('b', 2000)
+        self.assertEqual(self.trim(), ['a', 'b'])
+
+    def test_keeps_images_in_use(self):
+        needed = self.add_file('needed', 9)
+        self.add_file('old', 8)
+        for name in ('recent 1', 'recent 2', 'recent 3'):
+            self.add_file(name, 0.5)
+        self.assertEqual(self.trim(keep=[needed]), ['needed', 'recent 1', 'recent 2', 'recent 3'])
+
+    def test_removes_interrupted_downloads(self):
+        self.add_file('old.part', 2)
+        self.add_file('in progress.part', 0)
+        self.assertEqual(self.trim(), ['in progress.part'])
+
+    def test_using_an_image_marks_it_as_recent(self):
+        card = self.make_card('a')
+        card.image_path.write_bytes(image_bytes())
+        os.utime(card.image_path, (0, 0))
+
+        asyncio.run(get_images.find_image_on_disk(card))
+
+        self.assertGreater(card.image_path.stat().st_mtime, time.time() - 60)
 
 
 class TestDownloads(GetImagesTestCase):
