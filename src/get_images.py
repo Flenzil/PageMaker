@@ -11,7 +11,7 @@ import logging
 
 from PIL import Image
 from pathlib import Path
-from typing import Coroutine, Iterable
+from typing import Callable, Coroutine, Iterable
 from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeRemainingColumn, DownloadColumn, TaskID
 from src.card import Card
 
@@ -383,7 +383,9 @@ def create_task(
     return [get_image_from_download_or_disk(session, semaphore, card, progress, task_id)]
 
 
-async def find_images(cards: list[Card], show_progress: bool = False) -> list[dict[str, Path]]:
+async def find_images(
+    cards: list[Card], show_progress: bool = False, on_progress: Callable[[int, int], None]|None = None
+) -> list[dict[str, Path]]:
     '''
     Get images for each card, either by loading from IMAGE_PATH if it exists 
     and then asynchronously downloading and saving the image otherwise. 
@@ -395,6 +397,7 @@ async def find_images(cards: list[Card], show_progress: bool = False) -> list[di
     Args:
         cards (list of Card): list of objects containing card information.
         show_progress (bool): Show progress bars. Only one call can do so at a time.
+        on_progress (Callable): Called with the number of images found so far, and the total
 
     Returns:
         (list[dict]): List of card ids mapped to the paths of their images
@@ -420,7 +423,17 @@ async def find_images(cards: list[Card], show_progress: bool = False) -> list[di
                 task_id = progress.add_task(card.name, name=card.name, visible=False)
                 tasks += create_task(session, semaphore, card, progress, task_id)
 
-            results = await asyncio.gather(*tasks, return_exceptions=True)
+            found = 0
+
+            async def report_when_found(task: Coroutine) -> dict[str, Path]:
+                nonlocal found
+                result = await task
+                found += 1
+                if on_progress is not None:
+                    on_progress(found, len(unique_cards))
+                return result
+
+            results = await asyncio.gather(*map(report_when_found, tasks), return_exceptions=True)
 
     errors = {
         f'{card.name} ({card.id})': result
@@ -433,19 +446,22 @@ async def find_images(cards: list[Card], show_progress: bool = False) -> list[di
     return results
 
 
-def get_card_images(cards: list[Card], show_progress: bool = False) -> dict[str, Path]:
+def get_card_images(
+    cards: list[Card], show_progress: bool = False, on_progress: Callable[[int, int], None]|None = None
+) -> dict[str, Path]:
     '''
     Entry point for script
 
     Args:
         cards (list[Card]): list of objects containing card data
         show_progress (bool): Show progress bars in the terminal
+        on_progress (Callable): Called with the number of images found so far, and the total
 
     Returns:
         (dict[str, Path]): Mapping of card ID to path of card image
 
     '''
-    card_images = asyncio.run(find_images(cards, show_progress))
+    card_images = asyncio.run(find_images(cards, show_progress, on_progress))
     card_images_flattened = {name: img for d in card_images for name, img in d.items()}
 
     return card_images_flattened

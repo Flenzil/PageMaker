@@ -175,9 +175,12 @@ async def save_page(page: Page, path: Path) -> list[Path]:
     return await asyncio.to_thread(page.save_page, path)
 
 
-async def page_saver(queue: asyncio.Queue, output_dir: Path, saved_pages: list[Path]) -> None:
+async def page_saver(
+    queue: asyncio.Queue, output_dir: Path, saved_pages: list[Path], on_saved: Callable[[], None]
+) -> None:
     '''
     Saves pages to output_dir and adds their paths to saved_pages. Worker consumes pages from queue
+    and calls on_saved after each
     '''
     while True:
         page, name, page_sem = await queue.get()
@@ -185,6 +188,7 @@ async def page_saver(queue: asyncio.Queue, output_dir: Path, saved_pages: list[P
             break
         try:
             saved_pages += await save_page(page, output_dir / f'{name}.jpg')
+            on_saved()
         finally:
             page_sem.release()
             queue.task_done()
@@ -220,7 +224,10 @@ def count_pages_with_backs(cards: list[DoubleSidedCard], layout: Layout) -> int:
     return helpers.ceiling_divide(cards_with_backs, columns * rows)
 
 
-async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir: Path) -> list[Path]:
+async def create_pages(
+    layout: Layout, cards: list[DoubleSidedCard], output_dir: Path,
+    on_progress: Callable[[int, int], None]|None = None
+) -> list[Path]:
     '''Creates pages and asynchronously populates them with card images, then saves them as a jpg
     using a producer-consumer system. 
 
@@ -228,6 +235,7 @@ async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir:
         layout (Layout): Sizes of the page and the cards on it
         cards (list of Card): list of Card objects
         output_dir (Path): Folder to save the pages to
+        on_progress (Callable): Called with the number of pages saved so far, and the total
 
     Returns:
         (list[Path]): Saved pages, in no particular order
@@ -237,7 +245,17 @@ async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir:
     # Create queue and workers for saving pages
     save_queue = asyncio.Queue()
     saved_pages = []
-    savers = create_workers(page_saver, params.number_of_saving_workers, save_queue, output_dir, saved_pages)
+    number_saved = 0
+
+    def on_saved():
+        nonlocal number_saved
+        number_saved += 1
+        if on_progress is not None:
+            on_progress(number_saved, len(plans))
+
+    savers = create_workers(
+        page_saver, params.number_of_saving_workers, save_queue, output_dir, saved_pages, on_saved
+    )
 
     page_sem = asyncio.Semaphore(params.max_pages_in_memory)
 
@@ -261,7 +279,10 @@ async def create_pages(layout: Layout, cards: list[DoubleSidedCard], output_dir:
     return saved_pages
 
 
-def make_pages(options: Options, cards: list[DoubleSidedCard], output_dir: Path) -> list[Path]:
+def make_pages(
+    options: Options, cards: list[DoubleSidedCard], output_dir: Path,
+    on_progress: Callable[[int, int], None]|None = None
+) -> list[Path]:
     '''
     Place cards onto pages and save them to output_dir.
 
@@ -271,7 +292,7 @@ def make_pages(options: Options, cards: list[DoubleSidedCard], output_dir: Path)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     layout = Layout.from_options(options)
-    pages = asyncio.run(create_pages(layout, cards, output_dir))
+    pages = asyncio.run(create_pages(layout, cards, output_dir, on_progress))
     pages.sort(key=sort_pages_numerically if options.collate_back_pages else place_backs_at_end)
 
     if not options.save_as_pdf:

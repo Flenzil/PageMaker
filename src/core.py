@@ -1,6 +1,7 @@
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
-from typing import Mapping
+from typing import Callable, Mapping
 
 import src.card_maker as card_maker
 import src.get_images as get_images
@@ -47,7 +48,8 @@ def build_pages(
     output_dir: Path,
     custom_image_pairs: Mapping[str, str|None]|None = None,
     custom_image_dir: Path|None = None,
-    show_progress: bool = False
+    show_progress: bool = False,
+    on_progress: Callable[[str, int, int], None]|None = None
 ) -> list[Path]:
     '''
     Make the pages of a project, downloading any images that aren't already in IMAGE_PATH.
@@ -62,10 +64,14 @@ def build_pages(
                            image or the id of one of project.fronts, to give that card a new back.
         custom_image_dir (Path|None): Folder containing those images, CUSTOM_IMAGE_PATH if None
         show_progress (bool): Show progress of downloads in the terminal
+        on_progress (Callable): Called with 'images' or 'pages', how many of them are done, and the total
 
     Returns:
         (list[Path]): Pages in printing order, followed by the .pdf if options.save_as_pdf is set
     '''
+    def progress_of(stage: str) -> Callable[[int, int], None]|None:
+        return None if on_progress is None else partial(on_progress, stage)
+
     custom_fronts, custom_backs = card_maker.create_custom_cards(
         custom_image_pairs or {}, project.fronts, custom_image_dir or params.CUSTOM_IMAGE_PATH
     )
@@ -76,7 +82,7 @@ def build_pages(
     generic_back = project.generic_back if options.use_generic_card_backs else None
 
     sides = fronts + backs + ([generic_back] if generic_back is not None else [])
-    image_paths = get_images.get_card_images(sides, show_progress)
+    image_paths = get_images.get_card_images(sides, show_progress, progress_of('images'))
     card_maker.assign_image_paths_to_cards(sides, image_paths)
     get_images.trim_image_cache(keep=image_paths.values())
 
@@ -85,4 +91,4 @@ def build_pages(
     # Place all cards with backs first, minimising the number of 2-sided pages
     cards.sort(key=lambda card: card.back is None)
 
-    return make_pages(options, cards, output_dir)
+    return make_pages(options, cards, output_dir, progress_of('pages'))

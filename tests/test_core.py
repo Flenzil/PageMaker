@@ -63,6 +63,11 @@ class TestBuildPages(unittest.TestCase):
         self.assertGreater(g, 200)
         self.assertLess(b, 50)
 
+    def test_progress(self):
+        progress = []
+        self.build(on_progress=lambda *args: progress.append(args))
+        self.assertEqual(progress, [('images', 1, 3), ('images', 2, 3), ('images', 3, 3), ('pages', 1, 1)])
+
     def test_images_of_other_projects_are_kept(self):
         other = self.image_path / 'other (other).png'
         self.save_image(other, 'white')
