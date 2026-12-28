@@ -39,7 +39,7 @@ mpcfill_bleed = 3.175 # MPCFill images have a 1/8" = 3.175mm bleed on all sides.
 MAX_PAGE_SIZE_NUMBER = 7
 MIN_PAGE_SIZE_NUMBER = 0
 page_size_default = "a4"
-page_size_choices = [f'{letter}{number}' for letter in ['a','b','c'] for number in range(MIN_PAGE_SIZE_NUMBER, MAX_PAGE_SIZE_NUMBER)]
+page_size_choices = [f'{letter}{number}' for letter in ['a','b','c'] for number in range(MIN_PAGE_SIZE_NUMBER, MAX_PAGE_SIZE_NUMBER + 1)]
 
 
 # Factor by which images are brightened
