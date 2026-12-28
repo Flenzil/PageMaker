@@ -112,18 +112,6 @@ class Page():
                 width=outline_width
             )
 
-    def adjust_brightness(self, image: PILImageType) -> PILImageType:
-        '''Adjust brightness of card image'''
-        if self.layout.brightness_adjust == 1:
-            return image
-
-        #Define look-up table
-        lut = [min(255, int(i * self.layout.brightness_adjust)) for i in range(256)] * 3
-        image = image.point(lut)
-
-        return image
-
-
     def paste_position(self, current_col: int) -> tuple[int, int]:
         '''Finds the x and y pixel position on the page to paste the card
 
@@ -225,8 +213,6 @@ class Page():
         dpi = helpers.get_dpi(self.layout.card_width)
 
         if self.page is not None:
-            self.page = self.adjust_brightness(self.page)
-
             self.page.save(
                 filename,
                 quality=params.jpeg_quality,
@@ -241,8 +227,6 @@ class Page():
 
         if self.has_back:
             if self.back is not None:
-                self.back = self.adjust_brightness(self.back)
-
                 back_filename = filename.with_name(f'{filename.stem}_back{filename.suffix}')
                 saved.append(back_filename)
 

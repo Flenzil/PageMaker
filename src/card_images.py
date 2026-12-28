@@ -95,6 +95,15 @@ def transform_image(image: PILImageType, layout: Layout, has_bleed: bool, keep_b
     return padded
 
 
+def adjust_brightness(image: PILImageType, brightness: float) -> PILImageType:
+    '''Multiply the brightness of an RGB image'''
+    if brightness == 1:
+        return image
+
+    # Define look-up table
+    return image.point([min(255, int(i * brightness)) for i in range(256)] * 3)
+
+
 def prepare_card(card: Card, layout: Layout, bleeds: Iterable[bool]) -> None:
     '''
     Load the image of a card and set card.images to versions of it that are ready to place on a page.
@@ -107,6 +116,7 @@ def prepare_card(card: Card, layout: Layout, bleeds: Iterable[bool]) -> None:
     try:
         with Image.open(card.image_path) as image:
             for keep_bleed in bleeds:
-                card.images[keep_bleed] = transform_image(image, layout, card.has_bleed, keep_bleed)
+                resized = transform_image(image, layout, card.has_bleed, keep_bleed)
+                card.images[keep_bleed] = adjust_brightness(resized, layout.brightness_adjust)
     except OSError as e:
         raise ImageException(f'Image for {card.name} is damaged or missing: {card.image_path}') from e

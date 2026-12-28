@@ -116,6 +116,13 @@ class TestPageMaker(unittest.TestCase):
 
         self.assertEqual(sorted(path.name for path in self.page_path.iterdir()), ['1.jpg', '1_back.jpg', '2.jpg'])
 
+    def test_brightness_only_affects_cards(self):
+        self.make_pages([self.make_card('a', 'white') // None], Options(quality='low', brightness_adjust=0.5))
+
+        with Image.open(self.page_path / '1.jpg') as page:
+            self.assertAlmostEqual(page.getpixel((page.width // 6, page.height // 6))[0], 127, delta=3)
+            self.assertEqual(page.getpixel((page.width - 5, page.height - 5)), (255, 255, 255))
+
     def test_failed_save_raises_instead_of_hanging(self):
         async def failing_save(page, path):
             raise OSError('disk full')
