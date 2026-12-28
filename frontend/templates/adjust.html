@@ -1,0 +1,29 @@
+<dialog id="adjust" aria-labelledby="adjust-title"
+        data-card-width="{{ params.card_width_in_mm }}" data-card-ratio="{{ params.card_ratio }}">
+  <form method="dialog">
+    <canvas id="adjust-view" role="img" aria-label="The card, with a line where it will be cut"></canvas>
+
+    <div id="adjust-controls">
+      <h2 id="adjust-title">Line up the edges</h2>
+      <p>Move the line to the edges of the card. What is outside of it is cut off.</p>
+
+      <div id="adjust-corners">
+        <canvas role="img" aria-label="Top left corner, magnified"></canvas>
+        <canvas role="img" aria-label="Bottom right corner, magnified"></canvas>
+      </div>
+
+      <input type="range" id="adjust-slider" min="0" max="{{ max_trim }}" step="0.025" aria-label="Cut off, in mm">
+      <label>
+        Cut off
+        <input type="number" id="adjust-number" min="0" max="{{ max_trim }}" step="any" required>
+        <span class="slider-display">mm</span>
+      </label>
+      <p id="adjust-hint">Up and down arrow keys: <span class="slider-display">0.1 mm</span></p>
+
+      <div id="adjust-buttons">
+        <button class="chunky-button" value="done">Done</button>
+        <button class="chunky-button" value="" formnovalidate>Cancel</button>
+      </div>
+    </div>
+  </form>
+</dialog>

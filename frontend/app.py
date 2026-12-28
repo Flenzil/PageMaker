@@ -144,7 +144,7 @@ def show_http_exception(e: HTTPException):
 
 @app.get('/')
 def index():
-    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()), max_copies=MAX_COPIES, params=params)
+    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()), max_copies=MAX_COPIES, max_trim=MAX_TRIM, params=params)
 
 
 @app.post('/preview')

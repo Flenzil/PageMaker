@@ -1,3 +1,4 @@
+import { adjustTrim } from "./adjust.js";
 import { request, setCustomImages, showError } from "./api.js";
 
 const list = document.getElementById("custom-image-list");
@@ -44,6 +45,37 @@ function removeInvalidChoices() {
   return changed;
 }
 
+function showTrim(edges, trim) {
+  edges.querySelector(".adjusted")?.remove();
+
+  if (![...edges.options].some(({ value }) => value === String(trim))) {
+    const option = new Option(`Cut off ${trim} mm`, trim);
+    option.className = "adjusted";
+    edges.add(option, edges.querySelector("[value=adjust]"));
+  }
+  edges.value = trim;
+}
+
+async function chooseTrim(edges, image) {
+  let trim = Number(edges.value);
+
+  if (edges.value === "adjust") {
+    try {
+      trim = (await adjustTrim(image.url, image.trim)) ?? image.trim;
+    } catch {
+      showError(`Unable to show ${image.label}.`);
+      trim = image.trim;
+    }
+  }
+
+  const changed = trim !== image.trim;
+  image.trim = trim;
+  showTrim(edges, trim);
+  if (changed) {
+    notify();
+  }
+}
+
 function createRow(image) {
   const row = template.content.cloneNode(true).firstElementChild;
   row.querySelector("img").src = image.url;
@@ -69,11 +101,9 @@ function createRow(image) {
   });
 
   const edges = row.querySelector(".custom-image-edges select");
-  edges.value = image.trim;
-  edges.addEventListener("change", () => {
-    image.trim = Number(edges.value);
-    notify();
-  });
+  edges.setAttribute("aria-label", `Edges of ${image.label}`);
+  showTrim(edges, image.trim);
+  edges.addEventListener("change", () => chooseTrim(edges, image));
 
   const select = row.querySelector(".custom-image-use select");
   select.setAttribute("aria-label", `Use ${image.label} as`);
