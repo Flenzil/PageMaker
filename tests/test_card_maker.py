@@ -36,17 +36,12 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 
 
 
-class TestAddExtraImages(unittest.TestCase):
+class TestCreateCustomCards(unittest.TestCase):
     def setUp(self):
         self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', has_bleed=True, image_path=Path('sol.png'))
 
-    def add_extra_images(self, image_pairs):
-        with patch('src.helpers.get_all_images_from_folder', return_value=['my_back.png']):
-            with patch('src.card_maker.add_image_to_page_prompt', return_value=image_pairs):
-                return src.card_maker.add_extra_images([self.front])
-
     def test_custom_back_on_mpcfill_front(self):
-        extra_fronts, extra_backs = self.add_extra_images({'1234abcd': 'my_back.png'})
+        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'1234abcd': 'my_back.png'}, [self.front])
 
         self.assertEqual(extra_fronts, [])
         self.assertEqual(len(extra_backs), 1)
@@ -54,12 +49,20 @@ class TestAddExtraImages(unittest.TestCase):
         self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
 
     def test_custom_front_and_back(self):
-        extra_fronts, extra_backs = self.add_extra_images({'my_front.png': 'my_back.png'})
+        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'my_front.png': 'my_back.png'}, [self.front])
 
         self.assertEqual(extra_fronts[0].image_path.name, 'my_front.png')
         self.assertEqual(extra_backs[0].image_path.name, 'my_back.png')
         self.assertEqual(extra_fronts[0].slots, extra_backs[0].slots)
         self.assertNotEqual(extra_fronts[0].id, extra_backs[0].id)
+
+    def test_custom_front_without_back(self):
+        extra_fronts, extra_backs = src.card_maker.create_custom_cards({'a.png': None, 'b.png': None}, [self.front])
+
+        self.assertEqual([card.name for card in extra_fronts], ['a.png', 'b.png'])
+        self.assertTrue(all(card.is_custom and not card.has_bleed for card in extra_fronts))
+        self.assertNotEqual(extra_fronts[0].slots, extra_fronts[1].slots)
+        self.assertEqual(extra_backs, [])
 
     def test_custom_back_replaces_existing_back(self):
         existing_back = Card(copies=2, slots=['1', '2'], name='Old', id='old', has_bleed=True, image_path=Path('old.png'))

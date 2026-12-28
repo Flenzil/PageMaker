@@ -27,15 +27,6 @@ class MockXMLs():
         return xml
 
 
-    def xml_custom_card(self):
-        xml = ET.Element("card")
-        ET.SubElement(xml, "id").text = "xxxx"
-        ET.SubElement(xml, "slots").text = "1000"
-        ET.SubElement(xml, "name").text = "i_win_wotc.jpg"
-        ET.SubElement(xml, "query").text = "i_win_wotc"
-        return xml
-
-
     def xml_2fronts_1backs_generic_back(self):
         xml = ET.Element("order")
 

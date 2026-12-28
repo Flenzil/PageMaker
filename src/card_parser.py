@@ -19,7 +19,7 @@ class CardParser:
             id=self.get_id(),
             slots=self.get_slots(),
             copies=self.get_copies(),
-            has_bleed=self.has_bleed(),
+            has_bleed=True, # True of all MPCFill images
             image_path=self.get_image_path()
         )
 
@@ -46,13 +46,6 @@ class CardParser:
     def get_copies(self) -> int:
          return len(self.get_slots())
 
-    def has_bleed(self) -> bool:
-        #Non MPCFill cards should be marked with an id made only of
-        #x. It is assumed that such a card has no bleed.
-        if set(self.get_id()) == set("x"):
-            return False
-        return True
-
     def get_image_path(self) -> Path:
         image_name = self.card_xml.findtext("name")
         if image_name is None:
@@ -62,8 +55,4 @@ class CardParser:
         image_stem = Path(image_name).stem
         image_ext = Path(image_name).suffix
 
-        id = self.get_id()
-        if set(id) == set("x"):
-            return params.CUSTOM_IMAGE_PATH / f"{image_stem}{image_ext}"
-        else:
-            return params.IMAGE_PATH / f"{image_stem} ({id}){image_ext}"
+        return params.IMAGE_PATH / f"{image_stem} ({self.get_id()}){image_ext}"

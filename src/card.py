@@ -19,6 +19,7 @@ class Card:
         has_bleed (bool):          True if card has extra space around card; true of all MPCFill
                                    images, assumed False otherwise.
         image_path (Path):         Path to image on disk
+        is_custom (bool):          True if the image belongs to the user, rather than MPCFill.
         image (PILImageType|None): Card image, only loaded while it is being added to pages.
         resized_images (dict):     Images ready to be placed on a page, with bleed (True) and without
                                    (False), kept so that copies of the card don't resize it again.
@@ -30,6 +31,7 @@ class Card:
     id: str
     has_bleed: bool
     image_path: Path
+    is_custom: bool = False
     image: PILImageType|None = None
     resized_images: dict[bool, PILImageType] = field(default_factory=dict, init=False, repr=False)
 
@@ -42,8 +44,8 @@ class Card:
             return
 
         try:
-            image = Image.open(self.image_path)
-            image.load()
+            with Image.open(self.image_path) as file:
+                image = file.copy()
         except OSError as e:
             raise Exception(f'Image for {self.name} is damaged or missing: {self.image_path}') from e
 

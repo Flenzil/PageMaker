@@ -67,12 +67,20 @@ class TestFindImageOnDisk(GetImagesTestCase):
 
     def test_damaged_custom_image_is_kept(self):
         card = self.make_card('x')
+        card.is_custom = True
         card.image_path = self.custom_image_path / 'mine.png'
         card.image_path.write_bytes(b'not an image')
 
         with self.assertRaisesRegex(Exception, 'mine.png'):
             asyncio.run(get_images.find_image_on_disk(card))
         self.assertTrue(card.image_path.exists())
+
+    def test_missing_custom_image_is_not_downloaded(self):
+        card = self.make_card('x')
+        card.is_custom = True
+
+        with self.assertRaisesRegex(Exception, 'not found'):
+            asyncio.run(get_images.find_image_on_disk(card))
 
 
 class TestDownloads(GetImagesTestCase):

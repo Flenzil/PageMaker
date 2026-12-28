@@ -21,20 +21,50 @@ to add those card images to the project as front side cards or back side cards.
 Calls get_images to fetch card images from disk or download images from Google Drive.
 '''
 
-def create_xml(id: str, slots: str, name: str, query: str) -> ET.Element:
-    '''
-    Create an in-memory XML element, matching the XML elements from MPCFill
-    cards.
-    '''
-    card = ET.Element("card")
-    ET.SubElement(card, "id").text = id
-    ET.SubElement(card, "slots").text = slots
-    ET.SubElement(card, "name").text = name
-    ET.SubElement(card, "query").text = query
-    return card
+def create_custom_card(image_name: str, slots: list[str]) -> Card:
+    '''Create one side of a card from an image in CUSTOM_IMAGE_PATH. These are assumed to have no bleed.'''
+    return Card(
+        copies=len(slots),
+        slots=slots,
+        name=image_name,
+        id=f'custom:{image_name}',
+        has_bleed=False,
+        image_path=params.CUSTOM_IMAGE_PATH / image_name,
+        is_custom=True
+    )
 
 
-def add_image_to_page_prompt(extra_images: list[str], cards: list[Card]) -> dict:
+def create_custom_cards(image_pairs: dict[str, str|None], cards: list[Card]) -> tuple[list[Card], list[Card]]:
+    '''
+    Create cards from images in CUSTOM_IMAGE_PATH.
+
+    Args:
+        image_pairs (dict[str, str|None]): Maps each front to the image to use for its back, or to None
+                                           for no back. Fronts are either an image or the id of one of cards.
+        cards (list[Card]): Front sides of the cards that are already in the project
+
+    Returns:
+        (list[Card]): Extra front sides
+        (list[Card]): Extra back sides, which share slots with their front side
+    '''
+    cards_by_id = {card.id: card for card in cards}
+    fronts = []
+    backs = []
+
+    for number, (front, back) in enumerate(image_pairs.items()):
+        if front in cards_by_id:
+            slots = cards_by_id[front].slots
+        else:
+            slots = [f'custom:{number}']
+            fronts.append(create_custom_card(front, slots))
+
+        if back is not None:
+            backs.append(create_custom_card(back, slots))
+
+    return fronts, backs
+
+
+def add_image_to_page_prompt(extra_images: list[str], cards: list[Card]) -> dict[str, str|None]:
     '''Prompt user to assign images that don't have an id to be
     added or added as a back to another card.
 
@@ -52,7 +82,7 @@ def add_image_to_page_prompt(extra_images: list[str], cards: list[Card]) -> dict
                 choices=['front', 'back']).ask()
 
         if add_to_page == 'front':
-            image_pairs[image] = ''
+            image_pairs[image] = None
 
         elif add_to_page == 'back':
             card_name_map = {card.name:card for card in cards}
@@ -63,7 +93,7 @@ def add_image_to_page_prompt(extra_images: list[str], cards: list[Card]) -> dict
 
             for other_image in extra_images:
                 if other_image not in image_pairs.values() and other_image != image:
-                    if image_pairs.get(other_image, '') == '':
+                    if image_pairs.get(other_image) is None:
                         choices.append(other_image)
 
             front_image = questionary.select(f'Which card would you like to add {image} to the back of?',
@@ -78,95 +108,12 @@ def add_image_to_page_prompt(extra_images: list[str], cards: list[Card]) -> dict
 
 
 def add_extra_images(cards: list[Card]) -> tuple[list[Card], list[Card]]:
-    '''Search params.CUSTOM_IMAGE_PATH for images 
-    prompt to ask the user if they want to add them.
-
-    Args:
-        cards (list[Card]): list of Card objects
-
-    Returns:
-        list[Card]: list of Card objects generated from images in CUSTOM_IMAGE_PATH
-    '''
+    '''Ask how to use any images found in CUSTOM_IMAGE_PATH and create cards from them.'''
     extra_images = helpers.get_all_images_from_folder(params.CUSTOM_IMAGE_PATH)
-
     if not extra_images:
         return [], []
 
-    image_pairs = add_image_to_page_prompt(extra_images, cards)
-    
-    extra_cards = []
-    extra_backs = []
-    card_ids = {card.id for card in cards}
-    slot_number = 1000
-    x_count = 1
-
-    for front, back in image_pairs.items():
-        # Cards with no backs
-        if back == '':
-            name = str(front)
-            id = 'x' * x_count
-            slots = str(slot_number)
-
-            card_xml = create_xml(
-                id=id,
-                slots=slots,
-                name=name,
-                query=name
-            )
-
-            card = CardParser(card_xml).extract_card()
-            extra_cards.append(card)
-
-        elif front in card_ids:
-            # Cards with MPCFill front and custom back
-            name = str(back)
-            id = 'x' * x_count
-            slots = ",".join(next(card.slots for card in cards if card.id == front))
-            card_xml = create_xml(
-                id=id,
-                slots=slots,
-                name=name,
-                query=name
-            )
-
-            card = CardParser(card_xml).extract_card()
-            extra_backs.append(card)
-
-        else:
-            # Cards with custom front and back
-            name = str(front)
-            id = 'x' * x_count
-            slots = str(slot_number)
-
-            x_count += 1
-
-            name_back = str(back)
-            id_back = 'x' * x_count
-
-            card_xml = create_xml(
-                id=id,
-                slots=slots,
-                name=name,
-                query=name
-            )
-
-            card_xml_back = create_xml(
-                id=id_back,
-                slots=slots,
-                name=name_back,
-                query=name_back
-            )
-
-            card = CardParser(card_xml).extract_card()
-            back = CardParser(card_xml_back).extract_card()
-
-            extra_cards.append(card)
-            extra_backs.append(back)
-
-        slot_number += 1
-        x_count += 1
-
-    return extra_cards, extra_backs
+    return create_custom_cards(add_image_to_page_prompt(extra_images, cards), cards)
 
 
 def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
@@ -209,12 +156,14 @@ def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:
     if generic_card_back_id_xml is None:
         raise Exception('Generic card back id is missing.')
     else:
-        generic_card_back_xml = create_xml(
-            id=generic_card_back_id_xml,
-            slots='-1',
-            name='Generic card back.jpg',
-            query='Generic card back'
-        )
+        generic_card_back_xml = ET.Element('card')
+        for tag, text in (
+            ('id', generic_card_back_id_xml),
+            ('slots', '-1'),
+            ('name', 'Generic card back.jpg'),
+            ('query', 'Generic card back')
+        ):
+            ET.SubElement(generic_card_back_xml, tag).text = text
         generic_card_back = CardParser(generic_card_back_xml).extract_card()
 
     return cards, backs, generic_card_back

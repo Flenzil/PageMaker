@@ -8,7 +8,6 @@ class TestCardParser(unittest.TestCase):
     def setUp(self):
         self.test_xml = mock_xmls.MockXMLs().xml_sol_ring()
         self.test_xml_back = mock_xmls.MockXMLs().xml_black_lotus()
-        self.test_xml_custom = mock_xmls.MockXMLs().xml_custom_card()
 
     def test_get_id(self):
         self.assertEqual(CardParser(self.test_xml).get_id(), "1234abcd")
@@ -22,10 +21,6 @@ class TestCardParser(unittest.TestCase):
     def test_get_instances(self):
         self.assertEqual(CardParser(self.test_xml).get_copies(), 3)
         self.assertEqual(CardParser(self.test_xml_back).get_copies(), 1)
-
-    def test_has_bleed(self):
-        self.assertEqual(CardParser(self.test_xml).has_bleed(), True)
-        self.assertEqual(CardParser(self.test_xml_custom).has_bleed(), False)
 
     def test_get_image_path(self):
         self.assertEqual(CardParser(self.test_xml).get_image_path(), params.IMAGE_PATH / "Sol Ring (Cool Image) [MH3] (1234abcd).png")

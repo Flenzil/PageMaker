@@ -70,12 +70,15 @@ async def find_image_on_disk(card: Card) -> Path|None:
 
         except OSError:
             #Never delete the user's own images, they can't be redownloaded
-            if path.parent == params.CUSTOM_IMAGE_PATH:
+            if card.is_custom:
                 raise Exception(f'Unable to read custom image {path}')
 
             #Truncated image, redownload image
             Path.unlink(path)
             break
+
+    if card.is_custom:
+        raise Exception(f'Custom image {card.image_path} not found')
 
     return None
 
