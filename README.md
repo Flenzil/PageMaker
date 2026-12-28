@@ -54,6 +54,15 @@ again. Once they take up more than 5GB, the least recently used are removed. Thi
 
 Developers can create a `params_local.py` in the `src` folder to override parameters in `params.py` without overwriting the original.
 
+### Web page
+There is also a web page, with a preview of the pages:
+```
+python3 -m frontend.app
+```
+
+Then open http://127.0.0.1:5000 and drop your `cards.xml` onto it. The preview gets small versions of the
+card images straight from Google Drive.
+
 ### Docker
 Docker can be used instead of installing Python and the dependencies. Build the image once, and again after updating the code:
 ```
@@ -124,4 +133,4 @@ git clone https://github.com/Flenzil/PageMaker
 
 
 ## Future Additions
-- UI
+- Custom images on the web page

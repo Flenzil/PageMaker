@@ -1,103 +1,131 @@
-function pageSizeInMm(pageSize) {
-  const pageWidths = { "a": 210, "b": 250, "c": 229 };
-  const series = pageSize[0].toLowerCase();
-  const stepFromBase = 4 - parseInt(pageSize[1]);
-  const pageWidthInMm = Math.round(pageWidths[series] * Math.pow(Math.pow(2, 0.5), stepFromBase));
-  const pageHeightInMm = Math.round(Math.sqrt(2) * pageWidthInMm);
+import { hasDeck, sendForm, showError } from "./api.js";
 
+const preview = document.getElementById("preview");
+const pageName = document.getElementById("preview-page-name");
+const previousButton = document.getElementById("previous-page");
+const nextButton = document.getElementById("next-page");
+const submitButton = document.getElementById("submit-button");
+const deckDetails = document.getElementById("deck-details");
 
-  return {
-    pageWidthInMm: pageWidthInMm,
-    pageHeightInMm: pageHeightInMm
-  };
+let pages = [];
+let currentPage = 0;
+let latestUpdate = 0;
+let timer;
+
+function setPosition(element, position) {
+  for (const [property, percentage] of Object.entries(position)) {
+    element.style[property] = `${percentage}%`;
+  }
 }
 
-function drawCards() {
+function imageUrl(id) {
+  // Small versions of the images, straight from Google Drive
+  return id === "example"
+    ? preview.dataset.exampleImage
+    : `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w400`;
+}
 
-  const grid = document.getElementById("preview");
-  grid.innerHTML = "";
+function createCard({ id, name, left, top, width, height, image, crop_marks: cropMarks }) {
+  const card = document.createElement("div");
+  card.className = "preview-card";
+  card.title = name;
+  setPosition(card, { left, top, width, height });
 
-  const page = document.getElementById("preview");
+  const bleed = document.createElement("div");
+  bleed.className = "preview-bleed";
 
-  const pageSize = document.getElementById("page-size").value;
+  // Shown until the image has loaded, or if it can't be
+  const label = document.createElement("span");
+  label.className = "preview-card-name";
+  label.textContent = name;
 
-  const { pageWidthInMm, pageHeightInMm } = pageSizeInMm(pageSize);
+  const img = document.createElement("img");
+  img.alt = "";
+  img.referrerPolicy = "no-referrer";
+  img.src = imageUrl(id);
+  img.addEventListener("error", () => img.remove());
+  setPosition(img, image);
 
-  console.log(pageWidthInMm, pageHeightInMm);
+  bleed.append(label, img);
+  card.append(bleed);
 
-  const pageWidth = +page.clientWidth;
-  const pageHeight = +page.clientHeight;
-
-  const PixelsPerMm = pageHeight / pageHeightInMm;
-  const MmPerPixel = pageWidthInMm / pageWidth;
-
-  const spacing = +document.getElementById("spacing-slider").value * PixelsPerMm;
-  const neverUseBleed = document.getElementById("never-use-bleed");
-  let bleed = +document.getElementById("bleed-slider").value * PixelsPerMm;
-
-
-  if (neverUseBleed.checked) {
-    bleed = 0;
+  if (cropMarks && cropMarks.width > 0) {
+    for (const horizontal of ["left", "right"]) {
+      for (const vertical of ["top", "bottom"]) {
+        const mark = document.createElement("div");
+        mark.className = `crop-mark ${horizontal} ${vertical}`;
+        setPosition(mark, {
+          [horizontal]: cropMarks.left,
+          [vertical]: cropMarks.top,
+          width: cropMarks.width,
+        });
+        card.append(mark);
+      }
+    }
   }
 
-  const cardWidth = 63 * PixelsPerMm;
-  const cardHeight = 89 * PixelsPerMm;
+  return card;
+}
 
-  const cardWidthWithBleed = cardWidth + 2 * bleed;
-  const cardHeightWithBleed = cardHeight + 2 * bleed;
+function drawPage() {
+  currentPage = Math.max(0, Math.min(currentPage, pages.length - 1));
+  const page = pages[currentPage];
 
-  const cols = Math.floor(pageWidth / (cardWidthWithBleed + spacing));
-  const rows = Math.floor(pageHeight / (cardHeightWithBleed + spacing));
+  preview.replaceChildren(...page.cards.map(createCard));
+  pageName.textContent = hasDeck() ? `Page ${page.name}` : "Example";
+  previousButton.disabled = currentPage === 0;
+  nextButton.disabled = currentPage === pages.length - 1;
+}
 
-  const totalWidth = cols * cardWidthWithBleed + (cols - 1) * spacing;
-  const totalHeight = rows * cardHeightWithBleed + (rows - 1) * spacing;
+function updateBrightness() {
+  preview.style.setProperty("--brightness", document.getElementById("brightness-adjust-slider").value);
+}
 
-  const marginXBleed = (pageWidth - totalWidth) / 2;
-  const marginYBleed = (pageHeight - totalHeight) / 2;
+export async function updatePreview() {
+  const update = ++latestUpdate;
+  updateBrightness();
 
+  try {
+    const { pages: newPages, deck } = await sendForm("/preview");
+    if (update !== latestUpdate) {
+      // The options have been changed again since
+      return;
+    }
 
-  for (let i = 0; i < cols; i++) {
-    for (let j = 0; j < rows; j++) {
-      const x = marginXBleed + i * (cardWidthWithBleed + spacing);
-      const y = marginYBleed + j * (cardHeightWithBleed + spacing);
+    pages = newPages;
+    drawPage();
+    showError(null);
+    submitButton.disabled = !deck;
 
-      const cardContainer = document.createElement("div");
-      cardContainer.className = "card-container";
-      cardContainer.style.left = x + "px";
-      cardContainer.style.top = y + "px";
-      cardContainer.style.width = cardWidthWithBleed + "px";
-      cardContainer.style.height = cardHeightWithBleed + "px";
-
-      const bleedDiv = document.createElement("div");
-      bleedDiv.className = "card-bleed";
-      bleedDiv.style.width = cardWidthWithBleed + "px";
-      bleedDiv.style.height = cardHeightWithBleed + "px";
-
-      const cardDiv = document.createElement("div");
-      cardDiv.className = "card";
-      cardDiv.img
-      cardDiv.style.width = cardWidth + "px";
-      cardDiv.style.height = cardHeight + "px";
-      cardDiv.style.margin = bleed + "px";
-
-      const cardImg = document.createElement("img");
-      cardImg.src = 'static/vma-4-black-lotus.png';
-      cardImg.className = "card-image";
-
-
-      cardDiv.appendChild(cardImg);
-      bleedDiv.appendChild(cardDiv);
-      cardContainer.appendChild(bleedDiv);
-      grid.appendChild(cardContainer);
-
+    if (deck) {
+      const sheets = `${deck.sheets} page${deck.sheets === 1 ? "" : "s"}`;
+      deckDetails.textContent = `${deck.cards} card${deck.cards === 1 ? "" : "s"} on ${sheets}`;
+    }
+  } catch (error) {
+    if (update === latestUpdate) {
+      showError(error.message);
+      submitButton.disabled = true;
     }
   }
 }
 
+export function showFirstPage() {
+  currentPage = 0;
+}
 
-window.addEventListener("resize", drawCards);
-document.getElementById("spacing-slider").addEventListener("input", drawCards);
-document.getElementById("bleed-slider").addEventListener("input", drawCards);
-document.getElementById("never-use-bleed").addEventListener("change", drawCards);
-document.getElementById("page-size").addEventListener("change", drawCards);
-document.addEventListener("DOMContentLoaded", drawCards);
+function turnPage(step) {
+  currentPage += step;
+  drawPage();
+}
+
+previousButton.addEventListener("click", () => turnPage(-1));
+nextButton.addEventListener("click", () => turnPage(1));
+
+// Sliders send many events while being dragged
+document.getElementById("input-form").addEventListener("input", () => {
+  updateBrightness();
+  clearTimeout(timer);
+  timer = setTimeout(updatePreview, 50);
+});
+
+updatePreview();

@@ -1,19 +1,24 @@
-from flask import Flask, render_template, request, send_file
-from livereload import Server
 import argparse
+from dataclasses import fields
 from pathlib import Path
-from src.cli import create_parser, parse_options
-from src.core import build_pages, read_project
-from src.exceptions import PageMakerException
 
-import io
-import tempfile
-import zipfile
+from flask import Flask, jsonify, render_template, request, send_file
+from werkzeug.exceptions import HTTPException
+
+from frontend.jobs import Jobs
+from src.card import Card
+from src.cli import create_parser
+from src.core import Project, read_project
+from src.exceptions import InvalidOptionsException, InvalidProjectException, PageMakerException
+from src.options import Options
+from src.preview import describe_pages
 
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1000 ** 2
+jobs = Jobs()
 
 SLIDERS = {
-    'spacing': {'min': 0, 'max': 2, 'step': 0.1, 'unit': 'mm'},
+    'spacing': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
     'bleed': {'min': 0, 'max': 5, 'step': 0.005, 'unit': 'mm'},
     'brightness_adjust': {'min': 0, 'max': 2, 'step': 0.05, 'unit': ''},
     'crop_mark_size': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
@@ -54,72 +59,108 @@ def get_args_from_parser(parser: argparse.ArgumentParser) -> dict[str, dict[str,
     return spec
 
 
-def extract_args_from_page(page_kwargs: dict) -> list[str]:
-    args = []
-    form = request.form
+def get_options_from_form() -> Options:
+    '''Options is what decides which fields there are, so new ones only need adding there and to the parser'''
+    options = {}
 
-    for kwarg in page_kwargs:
-        kwarg = kwarg.replace('_', '-')
-        args.append(f'--{kwarg}')
-        form_value = form.get(kwarg)
+    for field in fields(Options):
+        name = field.name.replace('_', '-')
+        value = request.form.get(name)
 
-        if '-x' in kwarg or '-y' in kwarg:
-            if form.get(f'separate-{kwarg[:-2]}') is None:
-                args.pop()
-                continue
-
-        if form_value == 'True':
+        if field.type is bool:
+            # Checkboxes are only sent if they are ticked
+            options[field.name] = value is not None
+        elif value is None:
             continue
-
-        if form_value is None:
-            args.pop()
+        elif field.type is str:
+            options[field.name] = value
+        elif name[-2:] in ('-x', '-y') and f'separate-{name[:-2]}' not in request.form:
             continue
-
-        args.append(f'{form_value}')
-
-    return args
-
-
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    page_kwargs = get_args_from_parser(create_parser())
-
-    if request.method == 'POST':
-
-        args = extract_args_from_page(page_kwargs)
-        xml = request.files['uploaded_xml']
-
-        try:
-            # Exits on invalid combinations of options, which would otherwise stop the server
-            options = parse_options(args)
-        except SystemExit:
-            return 'Invalid combination of options. Note that .pdf output is only available for A4.', 400
-
-        buffer = io.BytesIO()
-        with tempfile.TemporaryDirectory() as output_dir:
+        else:
             try:
-                pages = build_pages(read_project(xml), options, Path(output_dir))
-            except PageMakerException as e:
-                return str(e), 400, {'Content-Type': 'text/plain'}
+                options[field.name] = float(value)
+            except ValueError:
+                raise InvalidOptionsException(f'{field.name} must be a number.')
 
-            with zipfile.ZipFile(buffer, 'w') as z:
-                for page in pages:
-                    z.write(page, page.name)
-        buffer.seek(0)
+    return Options(**options)
 
-        return send_file(
-            buffer,
-            as_attachment=True,
-            download_name='Pages.zip',
-            mimetype='application/zip'
-        )
-    
-    return render_template('base.html', page_kwargs=page_kwargs)
+
+def example_project() -> Project:
+    '''Something to show in the preview before a deck is chosen. Has backs, so that bleed is visible.'''
+    def side(name: str, slots: list[str]) -> Card:
+        return Card(copies=len(slots), slots=slots, name=name, id='example', has_bleed=False, image_path=Path())
+
+    # Enough to fill any page
+    slots = [str(i) for i in range(500)]
+    return Project([side('Black Lotus', slots)], [side('Back', slots)], side('Back', ['-1']))
+
+
+@app.errorhandler(PageMakerException)
+def show_page_maker_exception(e: PageMakerException):
+    return jsonify(error=str(e)), 400
+
+
+@app.errorhandler(HTTPException)
+def show_http_exception(e: HTTPException):
+    return jsonify(error=e.description), e.code
+
+
+@app.get('/')
+def index():
+    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()))
+
+
+@app.post('/preview')
+def preview():
+    options = get_options_from_form()
+    deck = request.files.get('deck')
+
+    if deck is None:
+        return jsonify(pages=describe_pages(example_project(), options)[:1], deck=None)
+
+    project = read_project(deck)
+    pages = describe_pages(project, options)
+    return jsonify(pages=pages, deck={
+        'cards': sum(card.copies for card in project.fronts),
+        'sheets': sum(not page['name'].endswith('back') for page in pages),
+    })
+
+
+@app.post('/jobs')
+def start_job():
+    options = get_options_from_form()
+    deck = request.files.get('deck')
+    if deck is None:
+        raise InvalidProjectException('Choose a deck first.')
+
+    return jsonify(jobs.start(read_project(deck), options).describe()), 202
+
+
+def get_job(id: str):
+    job = jobs.get(id)
+    if job is None:
+        raise InvalidProjectException('These pages are no longer available. Make them again.')
+    return job
+
+
+@app.get('/jobs/<id>')
+def job_status(id: str):
+    return jsonify(get_job(id).describe())
+
+
+@app.get('/jobs/<id>/pages')
+def download_pages(id: str):
+    job = get_job(id)
+    if job.stage != 'done':
+        raise InvalidProjectException('The pages are not ready yet.')
+
+    return send_file(job.zip_path, as_attachment=True, download_name='Pages.zip')
 
 
 if __name__ == "__main__":
+    from livereload import Server
+
     server = Server(app.wsgi_app)
     server.watch('frontend/templates/')
     server.watch('frontend/static/')
     server.serve(port=5000, debug=True)
-    

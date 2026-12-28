@@ -1,8 +1,4 @@
-function updateSliderDisplay(slider) {
-  const display = document.getElementById(slider.dataset.display);
-  const precision = slider.step.toString().split('.')[1].length
-  display.textContent = `${parseFloat(slider.value).toFixed(precision)}`;
-}
+import { updateSliderDisplay } from "./display-slider-values.js";
 
 function getSplittableSlidersInfo() {
   const names = Array.from(document.querySelectorAll('[data-splits]'))

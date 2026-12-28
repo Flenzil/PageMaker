@@ -1,18 +1,11 @@
 {% macro dropdown(name, opts, default, hover) %}
-<div class="tooltip-container" id="{{ name }}-select-container">
-      {{ name|replace('-', ' ') }}
-      <select id="{{ name }}" name="{{ name }}">
+  <div class="tooltip-container" id="{{ name }}-select-container">
+    <label for="{{ name }}">{{ name|replace('-', ' ') }}</label>
+    <select id="{{ name }}" name="{{ name }}">
       {% for opt in opts %}
-          <option
-            value="{{ opt }}"
-            {% if opt == default %}
-              selected="selected"
-            {% endif %}
-          >
-          {{ opt }}
-          </option>
+        <option value="{{ opt }}" {% if opt == default %} selected {% endif %}>{{ opt }}</option>
       {% endfor %}
-      </select>
-    <span class="tooltip-text">{{hover}}</span>
-    </div>
+    </select>
+    <span class="tooltip-text">{{ hover }}</span>
+  </div>
 {% endmacro %}
