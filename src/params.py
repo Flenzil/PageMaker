@@ -65,6 +65,7 @@ collate_back_pages_default = False
 
 # Dimension Ratios
 card_ratio = 1.3968
+card_border_in_mm = 2.3 # Black border on the left and right of most cards, which is 2.2 or 2.5 depending on the frame
 page_ratio = 1.4142135623730  # sqrt(2)
 
 

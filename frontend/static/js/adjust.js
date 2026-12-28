@@ -6,8 +6,10 @@ const number = document.getElementById("adjust-number");
 
 const CARD_WIDTH = Number(dialog.dataset.cardWidth); // mm
 const CARD_HEIGHT = CARD_WIDTH * Number(dialog.dataset.cardRatio);
+const CARD_BORDER = Number(dialog.dataset.cardBorder); // mm
 const NUDGE = 0.1; // mm
-const CORNER_SIZE = 6; // mm of the card across each magnified corner
+const CORNER_SIZE = 7; // mm across each magnified corner
+const CORNER_MARGIN = 2; // mm of that which is outside of the card
 
 let picture;
 let trim = 0;
@@ -22,6 +24,18 @@ function getCardArea() {
   const width = CARD_WIDTH * pixelsPerMm;
   const height = CARD_HEIGHT * pixelsPerMm;
   return { left: (naturalWidth - width) / 2, top: (naturalHeight - height) / 2, width, height, pixelsPerMm };
+}
+
+// With two colours, to be visible on any picture
+function drawLine(context, path, colour, scale) {
+  const pixel = devicePixelRatio / scale;
+  context.lineWidth = 1.5 * pixel;
+  context.setLineDash([]);
+  context.strokeStyle = "black";
+  context.stroke(path);
+  context.setLineDash([6 * pixel, 6 * pixel]);
+  context.strokeStyle = getComputedStyle(dialog).getPropertyValue(colour);
+  context.stroke(path);
 }
 
 // Draws the part of the picture around a point, which is in pixels of the picture
@@ -43,27 +57,38 @@ function drawAround(canvas, x, y, visibleWidth, area) {
   context.fillStyle = "rgb(0 0 0 / 55%)";
   context.fill("evenodd");
 
-  // Two colours, to be visible on any picture
-  const pixel = devicePixelRatio / scale;
-  context.lineWidth = 1.5 * pixel;
-  context.strokeStyle = "black";
-  context.strokeRect(...card);
-  context.setLineDash([6 * pixel, 6 * pixel]);
-  context.strokeStyle = "rgb(60 250 225)";
-  context.strokeRect(...card);
+  const cutLine = new Path2D();
+  cutLine.rect(...card);
+  drawLine(context, cutLine, "--cut-line-colour", scale);
+
+  // Where the frame of most cards starts, for when the edge is black on black. Only at the sides, as the
+  // border at the top and bottom is different for each frame.
+  const border = CARD_BORDER * area.pixelsPerMm;
+  const borderLine = new Path2D();
+  for (const lineX of [area.left + border, area.left + area.width - border]) {
+    borderLine.moveTo(lineX, area.top);
+    borderLine.lineTo(lineX, area.top + area.height);
+  }
+  drawLine(context, borderLine, "--border-line-colour", scale);
 }
 
 function draw() {
   const area = getCardArea();
-  const { left, top, width, height, pixelsPerMm } = area;
+  const { left, top, width, pixelsPerMm } = area;
 
   // Stays in place while adjusting: the largest that the card could be, and a bit around it
   const { naturalWidth, naturalHeight } = picture;
   const largest = Math.min(naturalWidth, (naturalHeight * CARD_WIDTH) / CARD_HEIGHT);
   drawAround(view, naturalWidth / 2, naturalHeight / 2, largest * 1.06, area);
 
-  drawAround(corners[0], left, top, CORNER_SIZE * pixelsPerMm, area);
-  drawAround(corners[1], left + width, top + height, CORNER_SIZE * pixelsPerMm, area);
+  // Mostly what is inside of the card, to include the start of the frame. The top corners, as the sides
+  // of the frame end further from the bottom ones.
+  const visible = CORNER_SIZE * pixelsPerMm;
+  const margin = CORNER_MARGIN * pixelsPerMm;
+  const insetX = visible / 2 - margin;
+  const insetY = (visible * corners[0].clientHeight) / corners[0].clientWidth / 2 - margin;
+  drawAround(corners[0], left + insetX, top + insetY, visible, area);
+  drawAround(corners[1], left + width - insetX, top + insetY, visible, area);
 }
 
 function setTrim(value) {

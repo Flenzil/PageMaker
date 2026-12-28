@@ -507,6 +507,8 @@ input[type="number"]:invalid {
 
 /* Large view of a card, to line up its edges with */
 #adjust {
+  --cut-line-colour: rgb(60, 250, 225);
+  --border-line-colour: rgb(255, 120, 210);
   max-width: 95vw;
   max-height: 95vh;
   padding: 15px;
@@ -542,6 +544,17 @@ input[type="number"]:invalid {
   gap: 12px;
 }
 
+/* The same colours as the lines, on black to be readable on any theme */
+.cut-line, .border-line {
+  padding: 0 4px;
+  background-color: black;
+  color: var(--cut-line-colour);
+}
+
+.border-line {
+  color: var(--border-line-colour);
+}
+
 #adjust-title {
   margin: 0;
   font-size: 22px;
@@ -554,7 +567,7 @@ input[type="number"]:invalid {
 
 #adjust-corners canvas {
   width: 155px;
-  height: 155px;
+  height: 200px;
 }
 
 #adjust canvas {
@@ -586,13 +599,13 @@ input[type="number"]:invalid {
   }
 
   #adjust-view {
-    height: min(40vh, 80vw * 1.397);
+    height: min(33vh, 80vw * 1.397);
   }
 
   #adjust-corners canvas {
     flex: 1;
     min-width: 0;
-    height: 110px;
+    height: 150px;
   }
 
   /* There are no arrow keys on a phone */

@@ -1,15 +1,17 @@
 <dialog id="adjust" aria-labelledby="adjust-title"
-        data-card-width="{{ params.card_width_in_mm }}" data-card-ratio="{{ params.card_ratio }}">
+        data-card-width="{{ params.card_width_in_mm }}" data-card-ratio="{{ params.card_ratio }}"
+        data-card-border="{{ params.card_border_in_mm }}">
   <form method="dialog">
     <canvas id="adjust-view" role="img" aria-label="The card, with a line where it will be cut"></canvas>
 
     <div id="adjust-controls">
       <h2 id="adjust-title">Line up the edges</h2>
-      <p>Move the line to the edges of the card. What is outside of it is cut off.</p>
+      <p>Move the <span class="cut-line">outer line</span> to the edges of the card. What is outside of it is cut off.</p>
+      <p>Black on black? Line up the <span class="border-line">inner lines</span> with the sides of the frame.</p>
 
       <div id="adjust-corners">
         <canvas role="img" aria-label="Top left corner, magnified"></canvas>
-        <canvas role="img" aria-label="Bottom right corner, magnified"></canvas>
+        <canvas role="img" aria-label="Top right corner, magnified"></canvas>
       </div>
 
       <input type="range" id="adjust-slider" min="0" max="{{ max_trim }}" step="0.025" aria-label="Cut off, in mm">
