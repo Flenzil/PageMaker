@@ -1,3 +1,5 @@
+import { fillSlider } from "./options.js";
+
 const dialog = document.getElementById("adjust");
 const view = document.getElementById("adjust-view");
 const corners = document.querySelectorAll("#adjust-corners canvas");
@@ -94,6 +96,7 @@ function draw() {
 function setTrim(value) {
   trim = Math.max(0, Math.min(Number(slider.max), Number(value.toFixed(3))));
   slider.value = trim;
+  fillSlider(slider);
   draw();
 }
 

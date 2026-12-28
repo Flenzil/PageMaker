@@ -4,6 +4,7 @@ import tempfile
 import time
 import unittest
 import zipfile
+from dataclasses import fields
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ from PIL import Image
 
 import src.params as params
 from frontend.app import app
+from src.options import Options
 from tests.test_core import XML
 
 
@@ -43,7 +45,12 @@ class TestFrontend(unittest.TestCase):
         return job
 
     def test_index(self):
-        self.assertEqual(self.client.get('/').status_code, 200)
+        page = self.client.get('/').text
+        for field in fields(Options):
+            # These two are a single choice
+            name = 'use-bleed' if field.name.endswith('_use_bleed') else field.name.replace('_', '-')
+            with self.subTest(option=field.name):
+                self.assertIn(f'name="{name}"', page)
 
     def test_example_preview(self):
         response = self.post('/preview', deck=None).json
@@ -66,6 +73,7 @@ class TestFrontend(unittest.TestCase):
         default = first_card()
         self.assertLess(first_card(page_size='a3')['width'], default['width'])
         self.assertLess(first_card(bleed='0')['width'], default['width'])
+        self.assertLess(first_card(use_bleed='never')['width'], default['width'])
         # Only used if they are set to be separate
         self.assertEqual(first_card(bleed_x='0')['width'], default['width'])
         self.assertLess(first_card(bleed_x='0', separate_bleed='True')['width'], default['width'])

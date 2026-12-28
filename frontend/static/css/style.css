@@ -1,103 +1,62 @@
+/* A cutting mat with paper on it: dashed lines are where to cut, and everything has a hard shadow */
 :root {
-  --bg-colour: white;
+  --bg-colour: rgb(214, 234, 228);
+  --grid-colour: rgb(0 90 80 / 11%);
+  --panel-colour: white;
   --font-colour: black;
-  --seperated-sliders-bg-colour: rgb(220, 220, 240);
-  --button-colour: rgb(200,200,200);
-  --checkbox-colour: rgb(130, 130, 130);
+  --button-colour: rgb(232, 236, 235);
+  --field-colour: white;
+  --track-colour: rgb(205, 213, 211);
   --accent-color: rgb(60, 250, 225);
   --error-colour: rgb(190, 0, 40);
-  --transition-time: 0.5s;
-  --drop-shadow: drop-shadow(3px 3px black);
+  --transition-time: 0.3s;
   --border: 3px dashed var(--font-colour);
+  --shadow: 3px 3px 0 black;
+  --panel-shadow: 5px 5px 0 rgb(0 0 0 / 85%);
 }
 
 html.dark-mode {
-  --bg-colour: rgb(50, 50, 50);
-  --font-colour:rgb(209, 209, 209);
-  --seperated-sliders-bg-colour: rgb(70, 70, 80);
-  --button-colour: rgb(40, 40, 40);
-  --checkbox-colour: rgb(255, 255, 255);
-  --accent-color: rgb(60, 250, 225);
+  --bg-colour: rgb(18, 46, 42);
+  --grid-colour: rgb(120 255 230 / 9%);
+  --panel-colour: rgb(33, 42, 41);
+  --font-colour: rgb(222, 234, 231);
+  --button-colour: rgb(52, 66, 64);
+  --field-colour: rgb(20, 27, 26);
+  --track-colour: rgb(80, 96, 93);
   --error-colour: rgb(255, 130, 140);
+  color-scheme: dark;
 }
 
 html * {
   font-weight: 900 !important;
   text-transform: uppercase !important;
-  font-family: "FreeMono", monospace; 
+  font-family: "FreeMono", monospace;
   transition: background-color var(--transition-time),
               color var(--transition-time),
               border-color var(--transition-time) !important;
 }
 
+[hidden] {
+  display: none !important;
+}
 
 body {
-  background-color: var(--bg-colour);
-  color: var(--font-colour);
   min-height: 100vh;
+  color: var(--font-colour);
+  background-color: var(--bg-colour);
+  background-image: linear-gradient(var(--grid-colour) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid-colour) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-h1, h2 {
-  text-align: center;
-}
-
-input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
-    appearance: none; /* Removes default styles */
-    background-color: var(--checkbox-colour); /* Default background */
-    border: 2px solid black;
-    cursor: pointer;
-}
-
-input[type="checkbox"]:checked {
-  background-color: var(--accent-color);
-}
-
-input[type="range"] {
-  accent-color: var(--accent-color);
-}
-
-
-
-/* For disabled options */
+/* For options that make no difference */
 .muted {
-  opacity: 50%;
+  opacity: 40%;
 }
 
 
 
-/* Custom tooltip box */
-.tooltip-container {
-  position:relative;
-}
-
-.tooltip-text {
-  display: none;
-  width: max-content;
-  max-width: 90vw;
-  background-color: rgb(80,80,80);
-  color: white;
-  text-align: center;
-  padding: 4px 8px;
-  border-radius: 4px;
-
-  position: absolute;
-  z-index: 10;
-  bottom: 125%;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.tooltip-container:hover .tooltip-text {
-  display: block;
-  filter: var(--drop-shadow);
-}
-
-
-
-/* Title in the centre, dark mode button on the right */
+/* Layout: title on top, everything to choose on the left and the pages on the right */
 header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -109,63 +68,342 @@ header {
 header h1 {
   grid-column: 2;
   margin: 0;
+  text-align: center;
+  text-shadow: 3px 3px 0 var(--accent-color);
+}
+
+/* The letters are light, which needs something darker behind them */
+.dark-mode header h1 {
+  text-shadow: 3px 3px 0 rgb(0, 130, 115);
 }
 
 #dark-mode-container {
-  display: flex;
-}
-
-.form-check.form-switch {
-  margin-left: auto;
-}
-
-.form-switch .form-check-input {
-  filter: var(--drop-shadow);
-  width: 3em;
-  height: 1.5em;
-  background-color: var(--button-colour);
-}
-
-.form-switch .form-check-label {
-  margin-left: 0.75rem;
-  font-size: 20px;
-  transform: translateY(2px);
+  justify-self: end;
 }
 
 main {
   display: flex;
-  gap: 5vh;
+  gap: 32px;
+  max-width: 1800px;
+  margin: 0 auto;
   padding: 0 5% 15px;
-}
-
-#controls, #input-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 #controls {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 #preview-container {
-  flex: 1;
+  /* As large as possible without needing to scroll to what is around it */
+  width: min(45%, max(300px, (100vh - 150px) / 1.4142));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
+
+
+
+/* Things to click on */
+.chunky-button {
+  padding: 3px 15px;
+  border: 2px solid black;
+  border-radius: 10px;
+  font-size: 20px;
+  text-align: center;
+  text-decoration: none;
+  background-color: var(--button-colour);
+  color: var(--font-colour);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.chunky-button:hover:not(:disabled) {
+  background-color: var(--accent-color);
+  color: black;
+}
+
+/* Pressed into its shadow */
+.chunky-button:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+
+.chunky-button:disabled {
+  opacity: 45%;
+  cursor: not-allowed;
+}
+
+#submit-button:not(:disabled), #adjust-buttons [value="done"] {
+  background-color: var(--accent-color);
+  color: black;
+}
+
+select, input[type="number"] {
+  padding: 1px 5px;
+  border: 2px solid black;
+  border-radius: 6px;
+  background-color: var(--field-colour);
+  color: var(--font-colour);
+  box-shadow: 2px 2px 0 black;
+}
+
+input[type="number"] {
+  width: 7ch;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+input[type="number"]:invalid {
+  border-color: var(--error-colour);
+}
+
+/* Steps are for the arrow keys, amounts in between are fine */
+#input-form input[type="number"]:invalid:not(:out-of-range) {
+  border-color: black;
+}
+
+input[type="range"] {
+  --fill: 0%;
+  --track: linear-gradient(to right, var(--accent-color) var(--fill), var(--track-colour) var(--fill));
+  min-width: 0;
+  height: 24px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 10px;
+  border: 2px solid black;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+input[type="range"]::-moz-range-track {
+  box-sizing: border-box;
+  height: 10px;
+  border: 2px solid black;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 22px;
+  margin-top: -8px;
+  border: 2px solid black;
+  border-radius: 4px;
+  background-color: white;
+  box-shadow: 2px 2px 0 black;
+}
+
+input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 22px;
+  border: 2px solid black;
+  border-radius: 4px;
+  background-color: white;
+  box-shadow: 2px 2px 0 black;
+}
+
+/* Hidden visually, but can still be reached with the keyboard */
+#deck-input, #image-input, .segments input, .chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A few choices next to each other, of which one is pressed in */
+.segments {
+  display: flex;
+  border: 2px solid black;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 black;
+}
+
+.segments label {
+  position: relative;
+  flex: 1;
+  padding: 1px 8px;
+  text-align: center;
+  white-space: nowrap;
+  background-color: var(--button-colour);
+  cursor: pointer;
+}
+
+.segments label + label {
+  border-left: 2px solid black;
+}
+
+.segments label:first-child {
+  border-radius: 5px 0 0 5px;
+}
+
+.segments label:last-child {
+  border-radius: 0 5px 5px 0;
+}
+
+.segments label:has(:checked), .chip:has(:checked) {
+  background-color: var(--accent-color);
+  color: black;
+}
+
+.segments label:has(:disabled) {
+  color: rgb(128 128 128 / 80%);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* Something that is on or off */
+.chip {
+  position: relative;
+  padding: 1px 8px;
+  border: 2px solid black;
+  border-radius: 8px;
+  white-space: nowrap;
+  background-color: var(--button-colour);
+  box-shadow: 2px 2px 0 black;
+  cursor: pointer;
+}
+
+.chip:has(:checked) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+:is(.chunky-button, select, input):focus-visible,
+:is(.segments label, .chip):has(:focus-visible),
+#deck-drop:focus-within, #image-drop:focus-within {
+  outline: 3px solid var(--font-colour);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+
+
+/* Options */
+#input-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  gap: 14px;
+  font-size: 14px;
+}
+
+.panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 2px 12px 10px;
+  border: var(--border);
+  background-color: var(--panel-colour);
+  box-shadow: var(--panel-shadow);
+}
+
+.panel legend {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 1.4;
+  background-color: black;
+  color: var(--accent-color);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: 27px;
+}
+
+.option input[type="range"], .option .segments {
+  flex: 1;
+}
+
+.option-label {
+  position: relative;
+  flex-shrink: 0;
+  width: 11ch;
+  cursor: help;
+}
+
+.unit {
+  width: 2ch;
+  text-transform: none !important;
+}
+
+.splittable {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+}
+
+.splittable > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* Keeps the numbers below each other */
+.splittable .chip {
+  width: 6ch;
+  text-align: center;
+}
+
+.next-to-splittable {
+  margin-right: 7ch;
+}
+
+/* Only after a moment, to not be in the way */
+.tooltip-text {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: min(330px, 80vw);
+  padding: 6px 10px;
+  border: 2px solid var(--accent-color);
+  background-color: black;
+  color: white;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.option-label:hover .tooltip-text {
+  visibility: visible;
+  transition: visibility 0s 0.35s !important;
+}
+
+
 
 /* The paper, which is white whatever the theme */
 #preview {
   aspect-ratio: 1 / 1.4142;
-  /* As large as possible without needing to scroll to what is around it */
-  width: min(100%, max(300px, (100vh - 150px) / 1.4142));
+  width: 100%;
   position: relative;
   overflow: hidden;
   background-color: white;
   border: var(--border);
+  /* Otherwise the gaps between light dashes can't be seen on white */
+  background-clip: padding-box;
+  box-shadow: var(--panel-shadow);
 }
 
 .preview-card {
@@ -230,79 +468,13 @@ main {
   text-align: center;
 }
 
-.input-container {
-  display:flex;
-  border: var(--border);
-  padding: 5px;
-  flex-direction: column;
-  gap: 3px;
-}
 
-.checkbox-container {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-}
 
-.dropdown-container {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 3px 30px;
-}
-
-.input-container select {
-  margin:3px;
-}
-
-.checkbox-label {
-  display: inline;
-}
-
-.checkbox {
-  filter: var(--drop-shadow);
-}
-
-select {
-  filter: var(--drop-shadow);
-}
-
-.slider-container .tooltip-container {
-  display: flex;
-  align-items: center;
-  gap: 1ch;
-}
-
-.slider-container input[type="range"] {
-  flex: 1;
-  min-width: 0;
-  filter: var(--drop-shadow);
-}
-
-.sliders-separated-container {
-  background-color: var(--seperated-sliders-bg-colour);
-  border-radius: 5px;
-  margin-bottom: 5px;
-}
-
-.slider-label {
-  width: 17ch;
-  flex-shrink: 0;
-}
-
-.slider-display {
-  text-transform: lowercase !important;
-  white-space: nowrap;
-}
-
-/* Hidden visually, but can still be reached with the keyboard */
-#deck-input, #image-input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
+/* The deck and other images */
 #deck-drop, #custom-images {
   border: var(--border);
-  background-color: var(--button-colour);
+  background-color: var(--panel-colour);
+  box-shadow: var(--panel-shadow);
 }
 
 #deck-drop, #image-drop {
@@ -319,15 +491,25 @@ select {
 }
 
 #deck-drop {
-  padding: 8px;
+  padding: 10px;
+}
+
+/* The first thing to do */
+#deck-drop:not(.chosen) {
+  background-color: var(--accent-color);
+  color: black;
 }
 
 #deck-name, #image-drop-title {
   font-size: 18px;
 }
 
+:is(#deck-drop.chosen, #image-drop):hover {
+  background-color: var(--button-colour);
+}
+
 .dragging :is(#deck-drop, #custom-images) {
-  border-color: var(--accent-color);
+  border-style: solid;
 }
 
 /* Fills the space that is left next to the preview, and scrolls if that isn't enough */
@@ -335,7 +517,7 @@ select {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
-  min-height: 70px;
+  min-height: 68px;
   overflow-y: auto;
 }
 
@@ -351,6 +533,7 @@ select {
 }
 
 .custom-image {
+  font-size: 14px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -362,7 +545,7 @@ select {
   width: 40px;
   height: 56px;
   object-fit: cover;
-  filter: var(--drop-shadow);
+  box-shadow: var(--shadow);
 }
 
 .custom-image-options {
@@ -408,28 +591,20 @@ select {
   min-width: 0;
 }
 
-input[type="number"] {
-  width: 6ch;
-  border: 2px solid black;
-  background-color: white;
-  color: black;
-  filter: var(--drop-shadow);
-}
-
-input[type="number"]:invalid {
-  border-color: var(--error-colour);
-}
-
 .custom-image .chunky-button {
   padding: 0 9px;
   font-size: 16px;
 }
 
+
+
+/* Making the pages */
 #error {
   width: 100%;
   margin: 0;
   padding: 10px;
   border: 3px dashed var(--error-colour);
+  background-color: var(--panel-colour);
   color: var(--error-colour);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -444,42 +619,12 @@ input[type="number"]:invalid {
   flex: 1;
 }
 
-.chunky-button {
-  border: 2px solid var(--accent-color);
-  border-radius: 12px;
-  padding: 3px 15px;
-  font-size: 20px;
-  text-align: center;
-  text-decoration: none;
-  background-color: var(--button-colour);
-  color: var(--font-colour);
-  filter: var(--drop-shadow);
-  cursor: pointer;
-}
-
-/* Pressed into its shadow */
-.chunky-button:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  filter: none;
-}
-
-.chunky-button:disabled {
-  opacity: 50%;
-  border-color: var(--font-colour);
-  cursor: not-allowed;
-}
-
-:is(.chunky-button, select, input):focus-visible,
-#deck-drop:focus-within, #image-drop:focus-within {
-  outline: 3px solid var(--font-colour);
-  outline-offset: 3px;
-}
-
 #progress-bar {
   position: relative;
   height: 40px;
   padding: 4px;
   border: var(--border);
+  background-color: var(--panel-colour);
 }
 
 #progress-fill {
@@ -487,11 +632,6 @@ input[type="number"]:invalid {
   width: 0;
   background-color: var(--accent-color);
   transition: width 0.3s !important;
-}
-
-/* Keeps sliders the same length whatever the value */
-.slider-value {
-  width: 8ch;
 }
 
 /* Has its own background to be readable on top of the bar */
@@ -502,8 +642,10 @@ input[type="number"]:invalid {
   transform: translate(-50%, -50%);
   padding: 0 10px;
   white-space: nowrap;
-  background-color: var(--bg-colour);
+  background-color: var(--panel-colour);
 }
+
+
 
 /* Large view of a card, to line up its edges with */
 #adjust {
@@ -513,7 +655,8 @@ input[type="number"]:invalid {
   max-height: 95vh;
   padding: 15px;
   border: var(--border);
-  background-color: var(--bg-colour);
+  box-shadow: var(--panel-shadow);
+  background-color: var(--panel-colour);
   color: var(--font-colour);
 }
 
@@ -580,7 +723,6 @@ input[type="number"]:invalid {
 
 #adjust-slider {
   width: 100%;
-  filter: var(--drop-shadow);
 }
 
 #adjust-buttons {
@@ -622,9 +764,17 @@ input[type="number"]:invalid {
     flex-direction: column;
   }
 
+  #dark-mode-container {
+    justify-self: auto;
+  }
+
   main {
     flex-direction: column;
     gap: 15px;
+  }
+
+  #preview-container {
+    width: 100%;
   }
 
   #custom-images {

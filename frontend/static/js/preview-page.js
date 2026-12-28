@@ -121,7 +121,7 @@ function drawPage() {
 }
 
 function updateBrightness() {
-  preview.style.setProperty("--brightness", document.getElementById("brightness-adjust-slider").value);
+  preview.style.setProperty("--brightness", document.getElementById("brightness-adjust").value);
 }
 
 export async function updatePreview() {

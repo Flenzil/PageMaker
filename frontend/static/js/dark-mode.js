@@ -7,6 +7,8 @@ function updateDarkMode(){
   document.cookie = "dark_mode=" + darkModeOn + "; path=/; max-age=31536000";
 };
 
+// Already set by the page itself, from the last visit
+darkModeButton.checked = document.documentElement.classList.contains('dark-mode');
 updateDarkMode();
 darkModeButton.addEventListener("change", updateDarkMode);
 

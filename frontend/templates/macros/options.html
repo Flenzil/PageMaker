@@ -1,0 +1,47 @@
+{# What an option is called, with an explanation when hovering over it #}
+{% macro option_label(text, hover, for=None, id=None) %}
+  <{{ 'label' if for else 'span' }} class="option-label" {% if for %}for="{{ for }}"{% endif %} {% if id %}id="{{ id }}"{% endif %}>
+    {{- text }}<span class="tooltip-text">{{ hover }}</span>
+  </{{ 'label' if for else 'span' }}>
+{% endmacro %}
+
+
+{# One of a few choices. choices maps the value that is sent to its text #}
+{% macro choice(name, label, choices, default, hover) %}
+  <div class="option" id="{{ name }}-option">
+    {{ option_label(label, hover, id=name ~ '-label') }}
+    <div class="segments" role="radiogroup" aria-labelledby="{{ name }}-label">
+      {% for value, text in choices.items() %}
+        <label>
+          <input type="radio" name="{{ name }}" value="{{ value }}" {% if value == default %}checked{% endif %}>
+          {{ text }}
+        </label>
+      {% endfor %}
+    </div>
+  </div>
+{% endmacro %}
+
+
+{# A slider for a rough amount next to a number for an exact one. Only the number is sent #}
+{% macro amount(name, label, max, step, default, unit, hover) %}
+  {{ option_label(label, hover, for=name) }}
+  <input type="range" data-number="{{ name }}" min="0" max="{{ max }}" step="{{ step }}" value="{{ default }}" aria-label="{{ label }}">
+  <input type="number" id="{{ name }}" name="{{ name }}" min="0" step="{{ step }}" value="{{ default }}">
+  <span class="unit">{{ unit }}</span>
+{% endmacro %}
+
+
+{# An amount that can be different horizontally and vertically #}
+{% macro splittable_amount(name, label, max, step, default, unit, hover) %}
+  <div class="splittable" data-name="{{ name }}">
+    <div>
+      <div class="option" data-part="both">{{ amount(name, label, max, step, default, unit, hover) }}</div>
+      <div class="option" data-part="x" hidden>{{ amount(name ~ '-x', label ~ ' X', max, step, default, unit, hover) }}</div>
+      <div class="option" data-part="y" hidden>{{ amount(name ~ '-y', label ~ ' Y', max, step, default, unit, hover) }}</div>
+    </div>
+    <label class="chip" title="Set X and Y separately">
+      <input type="checkbox" name="separate-{{ name }}" id="separate-{{ name }}" aria-label="Set {{ label }} X and Y separately">
+      X/Y
+    </label>
+  </div>
+{% endmacro %}

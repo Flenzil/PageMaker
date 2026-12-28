@@ -1,4 +1,3 @@
-import argparse
 import json
 from dataclasses import fields
 from pathlib import Path
@@ -10,7 +9,6 @@ import src.params as params
 from frontend.custom_images import CustomImages
 from frontend.jobs import Jobs
 from src.card import Card, CustomImage
-from src.cli import create_parser
 from src.core import Project, add_custom_images, read_project
 from src.exceptions import InvalidOptionsException, InvalidProjectException, PageMakerException
 from src.options import Options
@@ -25,59 +23,19 @@ custom_images = CustomImages()
 MAX_COPIES = 999
 MAX_TRIM = 20 # mm
 
-SLIDERS = {
-    'spacing': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
-    'bleed': {'min': 0, 'max': 5, 'step': 0.005, 'unit': 'mm'},
-    'brightness_adjust': {'min': 0, 'max': 2, 'step': 0.05, 'unit': ''},
-    'crop_mark_size': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
-}
-
-def get_args_from_parser(parser: argparse.ArgumentParser) -> dict[str, dict[str, str]]:
-
-    spec = {}
-
-    arg_names = [action.dest for action in parser._actions]
-    for action in parser._actions:
-        if action.dest == 'help':
-            continue
-
-        field = {
-            'default': action.default,
-            'name': action.dest.replace('_', '-'),
-            'hover': action.help
-        }
-
-        if action.choices:
-            field['type'] = 'select'
-            field['opts'] = action.choices
-
-        elif isinstance(action, argparse._StoreTrueAction) or isinstance(action, argparse._StoreFalseAction):
-            field['type'] = 'checkbox'
-
-        else:
-            if not action.dest.endswith('_x') and not action.dest.endswith('_y'):
-                field['type'] = 'range'
-                field.update(SLIDERS[action.dest])
-
-        if f'{action.dest}_x' in arg_names and f'{action.dest}_y' in arg_names:
-            field['type'] += ' split' 
-
-        spec[action.dest] = field
-
-    return spec
-
-
 def get_options_from_form() -> Options:
-    '''Options is what decides which fields there are, so new ones only need adding there and to the parser'''
+    '''Fields have the same names as the attributes of Options, apart from use-bleed which decides two of them'''
     options = {}
+    use_bleed = request.form.get('use-bleed')
 
     for field in fields(Options):
         name = field.name.replace('_', '-')
         value = request.form.get(name)
 
-        if field.type is bool:
-            # Checkboxes are only sent if they are ticked
-            options[field.name] = value is not None
+        if field.name in ('always_use_bleed', 'never_use_bleed'):
+            options[field.name] = field.name.startswith(f'{use_bleed}_')
+        elif field.type is bool:
+            options[field.name] = bool(value)
         elif value is None:
             continue
         elif field.type is str:
@@ -144,7 +102,10 @@ def show_http_exception(e: HTTPException):
 
 @app.get('/')
 def index():
-    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()), max_copies=MAX_COPIES, max_trim=MAX_TRIM, params=params)
+    return render_template(
+        'base.html', defaults=Options(), qualities={name: name for name in params.card_widths},
+        max_copies=MAX_COPIES, max_trim=MAX_TRIM, params=params
+    )
 
 
 @app.post('/preview')
