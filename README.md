@@ -95,6 +95,28 @@ Example:
 python3 -m src.main -q medium -bx 1 --use-generic-card-backs
 ```
 
+## Using PageMaker from other code
+`src/core.py` makes pages without using the terminal, for example from a web server:
+
+```python
+from pathlib import Path
+
+from src.core import build_pages, read_project
+from src.exceptions import PageMakerException
+from src.options import Options
+
+try:
+    project = read_project('cards.xml')  # or an open file
+    pages = build_pages(project, Options(quality='medium', page_size='a4'), Path('output'))
+except PageMakerException as e:
+    print(e)  # a message that can be shown to the user
+```
+
+- `Options` has the same options and defaults as the command line.
+- `pages` lists the saved files in printing order.
+- Use a different output folder for each call that can happen at the same time. Downloaded images are shared in `data/images`.
+- To add custom images, pass `custom_image_dir` and `custom_image_pairs`, which maps each front to its back (or `None`). To give a card in the project a new back, use its `id` from `project.fronts` as the front.
+
 ## Installation
 Git:
 ```
