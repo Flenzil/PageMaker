@@ -7,7 +7,6 @@ import re
 import base64
 
 from PIL import Image
-from PIL.Image import Image as PILImageType
 from pathlib import Path
 from typing import Coroutine
 from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn, TimeRemainingColumn, DownloadColumn, TaskID
@@ -25,22 +24,21 @@ are cached locally in `params.IMAGE_PATH`, and any cached image will be
 reused to avoid redundant downloads.
 '''
 
-def open_and_load_image(path:Path) -> PILImageType:
-    '''Open image and ensure that Pillow loads the image into memory'''
-    image = Image.open(path)
-    image.load()
-    return image
+def check_image_readable(path: Path) -> None:
+    '''Raise OSError if path is missing or isn't an image. Does not decode the image.'''
+    with Image.open(path):
+        pass
 
 
-async def get_image_from_disk(card: Card) -> PILImageType|None:
+async def find_image_on_disk(card: Card) -> Path|None:
     '''
-    Load in image from IMAGE_PATH if it exists and add it to card object.
+    Find image for card in IMAGE_PATH, or CUSTOM_IMAGE_PATH for custom cards.
 
     Args:
         card (Card): object containing card info.
 
     Returns:
-        (PILImageType|None): Image of card or None if no image found on disk
+        (Path|None): Path to image of card or None if no image found on disk
     '''
     params.IMAGE_PATH.mkdir(exist_ok=True)
     paths = [card.image_path]
@@ -64,7 +62,8 @@ async def get_image_from_disk(card: Card) -> PILImageType|None:
 
     for path in paths:
         try:
-            return await asyncio.to_thread(open_and_load_image, path)
+            await asyncio.to_thread(check_image_readable, path)
+            return path
 
         except FileNotFoundError:
             continue
@@ -302,7 +301,7 @@ async def save_image(image: bytearray, card: Card) -> None:
 
 async def get_image_from_download_or_disk(
     session: aiohttp.ClientSession, semaphore:asyncio.Semaphore, card: Card, progress: Progress, task_id: TaskID
-) -> dict[str, PILImageType]:
+) -> dict[str, Path]:
     '''
     Either retrieve image from disk or download image if not present
 
@@ -317,16 +316,15 @@ async def get_image_from_download_or_disk(
     await semaphore.acquire()
 
     try:
-        card_image = await get_image_from_disk(card)
+        image_path = await find_image_on_disk(card)
 
-        if card_image is None:
+        if image_path is None:
             card_data = await download_image(session, card, progress, task_id)
 
             await save_image(card_data, card)
-            card_image = Image.open(io.BytesIO(card_data))
-            card_image.load()
+            image_path = card.image_path
 
-        return {card.id : card_image}
+        return {card.id : image_path}
     finally:
         semaphore.release()
 
@@ -337,7 +335,7 @@ def create_task(
     return [get_image_from_download_or_disk(session, semaphore, card, progress, task_id)]
 
 
-async def find_images(cards: list[Card]) -> list[dict[str, PILImageType]]:
+async def find_images(cards: list[Card]) -> list[dict[str, Path]]:
     '''
     Get images for each card, either by loading from IMAGE_PATH if it exists 
     and then asynchronously downloading and saving the image otherwise. 
@@ -350,7 +348,7 @@ async def find_images(cards: list[Card]) -> list[dict[str, PILImageType]]:
         cards (list of Card): list of objects containing card information.
 
     Returns:
-        (list[dict]): List of card ids mapped to their corresponding images
+        (list[dict]): List of card ids mapped to the paths of their images
     '''
 
     progress_args = [
@@ -386,7 +384,7 @@ async def find_images(cards: list[Card]) -> list[dict[str, PILImageType]]:
     return results
 
 
-def get_card_images(cards: list[Card]) -> dict[str, PILImageType]:
+def get_card_images(cards: list[Card]) -> dict[str, Path]:
     '''
     Entry point for script
 
@@ -394,7 +392,7 @@ def get_card_images(cards: list[Card]) -> dict[str, PILImageType]:
         cards (list[Card]): list of objects containing card data
 
     Returns:
-        (dict[str, PILImageType]): Mapping of card ID to card image
+        (dict[str, Path]): Mapping of card ID to path of card image
 
     '''
     card_images = asyncio.run(find_images(cards))

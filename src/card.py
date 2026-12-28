@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from PIL import Image
 from PIL.Image import Image as PILImageType
 from pathlib import Path
 
@@ -18,8 +19,7 @@ class Card:
         has_bleed (bool):          True if card has extra space around card; true of all MPCFill
                                    images, assumed False otherwise.
         image_path (Path):         Path to image on disk
-        image (PILImageType|None): Card image, usually set after instansiation.
-        has_image (bool):          True if image has been set.
+        image (PILImageType|None): Card image, only loaded while it is being added to pages.
     '''
     copies: int
     slots: list
@@ -29,14 +29,28 @@ class Card:
     has_bleed: bool
     image_path: Path
     image: PILImageType|None = None
-    has_image: bool = False
 
     def __repr__(self) -> str:
         return self.name
 
-    def set_image(self, image: PILImageType) -> None:
+    def load_image(self) -> None:
+        '''Load image from image_path into memory, if it isn't already'''
+        if self.image is not None:
+            return
+
+        try:
+            image = Image.open(self.image_path)
+            image.load()
+        except OSError as e:
+            raise Exception(f'Image for {self.name} is damaged or missing: {self.image_path}') from e
+
         self.image = image
-        self.has_image = True
+
+    def release_image(self) -> None:
+        '''Remove image from memory'''
+        if self.image is not None:
+            self.image.close()
+            self.image = None
 
     def __floordiv__(self, other: 'Card|None') -> 'DoubleSidedCard':
         return DoubleSidedCard(front=self, back=other)

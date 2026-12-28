@@ -3,7 +3,7 @@ import questionary
 from src.card import Card, DoubleSidedCard
 from src.card_parser import CardParser
 from src.cli_args_manager import CLIArgs
-from PIL.Image import Image as PILImageType
+from pathlib import Path
 import src.get_images as get_images
 import xml.etree.ElementTree as ET
 
@@ -230,25 +230,16 @@ def remove_old_images(exceptions: list[Card]):
                 image.unlink()
 
 
-def assign_images_to_cards(cards: list[Card], card_images: dict[str, PILImageType]) -> None:
+def assign_image_paths_to_cards(cards: list[Card], image_paths: dict[str, Path]) -> None:
     '''
-    Assigns card images to card objects, adding generic back image if given.
+    Points cards at their images on disk, which may have a different file extension than expected.
 
     Args:
         cards (list[Card]): List of card objects containing card information
-        card_images (dict[str, PILImageType]): dict mapping card IDs to their corresponding images
+        image_paths (dict[str, Path]): dict mapping card IDs to the paths of their images
     '''
-
     for card in cards:
-
-        # Skip custom cards whose images come from CUSTOM_IMAGE_PATH and not
-        # from get_images
-        if card.id not in card_images:
-            continue
-
-        image = card_images[card.id]
-
-        card.set_image(image)
+        card.image_path = image_paths[card.id]
 
 
 def combine_front_and_backs(fronts: list[Card], backs: list[Card], generic_back: Card|None = None) -> list[DoubleSidedCard]:
@@ -315,11 +306,11 @@ def create_cards(args: CLIArgs, xml = None) -> list[DoubleSidedCard]:
     # Custom backs come first so that they replace any existing back for the same slots
     backs = extra_backs + backs
 
-    # Asynchronously load card images - downloading if necessary. 
-    card_images = get_images.get_card_images(fronts + backs + [generic_back])
+    # Asynchronously find card images - downloading if necessary.
+    image_paths = get_images.get_card_images(fronts + backs + [generic_back])
 
-    # Add image to the Card objects
-    assign_images_to_cards(fronts + backs + [generic_back], card_images)
+    # Add image paths to the Card objects
+    assign_image_paths_to_cards(fronts + backs + [generic_back], image_paths)
 
     # Transform fronts and backs into single card objects
     if args.use_generic_card_backs:

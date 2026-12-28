@@ -12,17 +12,14 @@ from src.card import Card
 from src.cli_args_manager import CLIArgsManager
 
 
-def make_card(name, colour):
-    card = Card(copies=1, slots=['1'], name=name, id=name, has_bleed=True, image_path=Path(name))
-    card.set_image(Image.new('RGB', (300, 420), colour))
-    return card
-
-
 class TestPageMaker(unittest.TestCase):
     def setUp(self):
         temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(temp_dir.cleanup)
-        self.page_path = Path(temp_dir.name)
+        self.page_path = Path(temp_dir.name) / 'pages'
+        self.image_path = Path(temp_dir.name) / 'images'
+        self.page_path.mkdir()
+        self.image_path.mkdir()
 
         patcher = patch.object(params, 'PAGE_PATH', self.page_path)
         patcher.start()
@@ -30,9 +27,36 @@ class TestPageMaker(unittest.TestCase):
 
         self.args = CLIArgsManager(['--quality', 'low']).get_cli_args()
 
+    def make_card(self, name, colour):
+        image_path = self.image_path / f'{name}.png'
+        Image.new('RGB', (300, 420), colour).save(image_path)
+        return Card(copies=1, slots=['1'], name=name, id=name, has_bleed=True, image_path=image_path)
+
+    def test_only_needed_images_are_in_memory(self):
+        cards = [self.make_card(str(i), 'red') // None for i in range(12)]
+        most_loaded = 0
+        add_image_to_page = page_maker.Page.add_image_to_page
+
+        def add_and_count(page, card):
+            nonlocal most_loaded
+            most_loaded = max(most_loaded, sum(c.front.image is not None for c in cards))
+            add_image_to_page(page, card)
+
+        with patch.object(page_maker.Page, 'add_image_to_page', add_and_count):
+            page_maker.page_maker(self.args, cards)
+
+        self.assertEqual(most_loaded, 1)
+
+    def test_damaged_image_names_the_file(self):
+        card = self.make_card('a', 'red')
+        card.image_path.write_bytes(card.image_path.read_bytes()[:60])
+
+        with self.assertRaisesRegex(Exception, 'a.png'):
+            page_maker.page_maker(self.args, [card // None])
+
     def test_back_shared_by_two_fronts_is_printed_on_both(self):
-        back = make_card('back', 'blue')
-        cards = [make_card('a', 'red') // back, make_card('b', 'green') // back]
+        back = self.make_card('back', 'blue')
+        cards = [self.make_card('a', 'red') // back, self.make_card('b', 'green') // back]
 
         page_maker.page_maker(self.args, cards)
 
@@ -48,7 +72,7 @@ class TestPageMaker(unittest.TestCase):
         self.assertIsNone(back.image)
 
     def test_saved_page_has_real_world_size(self):
-        page_maker.page_maker(self.args, [make_card('a', 'red') // None])
+        page_maker.page_maker(self.args, [self.make_card('a', 'red') // None])
 
         with Image.open(self.page_path / '1.jpg') as page:
             dpi, _ = page.info['dpi']
@@ -59,7 +83,7 @@ class TestPageMaker(unittest.TestCase):
             raise OSError('disk full')
 
         # Enough pages to exhaust both the savers and the pages allowed in memory
-        card = make_card('a', 'red')
+        card = self.make_card('a', 'red')
         card.copies = 60
 
         async def run():

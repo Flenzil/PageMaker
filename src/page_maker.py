@@ -30,43 +30,38 @@ async def add_card_to_page(card: DoubleSidedCard, page: Page) -> None:
     '''
     print(f'Adding {card}')
 
-    if not card.front.has_image:
-        raise Exception(f'Image for {card.front.name} not found')
-
-    if card.back is not None:
-        if not card.back.has_image:
-            raise Exception(f'Image for {card.back.name} not found')
+    for side in (card.front, card.back):
+        if side is not None:
+            await asyncio.to_thread(side.load_image)
 
     await asyncio.to_thread(page.add_image_to_page, card)
 
 
 def count_image_uses(cards: list[DoubleSidedCard]) -> Counter:
-    '''Count how many cards use each image, since an image can be shared e.g by cards with the same back.'''
+    '''Count how many cards use each side, since a side can be shared e.g by cards with the same back.'''
     return Counter(
-        id(side.image)
+        id(side)
         for card in cards
         for side in (card.front, card.back)
-        if side is not None and side.image is not None
+        if side is not None
     )
 
 
 def release_card_images(card: DoubleSidedCard, image_uses: Counter) -> None:
-    '''Close pillow images to release memory, once no remaining card needs them.
+    '''Remove images from memory, once no remaining card needs them.
 
     Args:
         card (DoubleSidedCard): Card that has been added to its page(s)
-        image_uses (Counter): Remaining uses of each image, from count_image_uses
+        image_uses (Counter): Remaining uses of each side, from count_image_uses
     '''
     for side in (card.front, card.back):
-        if side is None or side.image is None:
+        if side is None:
             continue
 
-        image_key = id(side.image)
-        image_uses[image_key] -= 1
+        image_uses[id(side)] -= 1
 
-        if image_uses[image_key] == 0:
-            side.image.close()
-            side.image = None
+        if image_uses[id(side)] == 0:
+            side.release_image()
 
 
 async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue, pages_with_backs: int) -> None:

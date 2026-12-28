@@ -70,7 +70,7 @@ class TestAddExtraImages(unittest.TestCase):
             get_cards_info_from_xml=lambda xml: ([self.front], [existing_back], existing_back),
             remove_old_images=lambda exceptions: None,
             add_extra_images=lambda cards: ([], [custom_back]),
-        ), patch('src.get_images.get_card_images', return_value={}):
+        ), patch('src.card_maker.assign_image_paths_to_cards'), patch('src.get_images.get_card_images'):
             cards = src.card_maker.create_cards(MagicMock(use_generic_card_backs=False), xml='unused')
 
         self.assertIs(cards[0].back, custom_back)
