@@ -174,9 +174,9 @@ class Page():
 
     def transform_image(self, image: PILImageType, has_bleed: bool) -> PILImageType:
         '''
-        Crop and resize image. Some tricks need to be used since the desired order
-        of operations is resize -> crop, but Image.transform executes crop -> resize.
-        Image.transform is much faster than cropping and resizing independantly.
+        Crop and resize image. The crop is defined in resized coordinates, so it is scaled
+        to the original image and done as part of the resize, which is faster than resizing
+        the whole image and then cropping.
 
         Args:
             image (PILImageType): Image of card
@@ -214,20 +214,41 @@ class Page():
             upper = 0
             lower = self.args.card_height
 
-        # Scale cropping to resized coords
-        w_orig, h_orig = image.size
+        if image.mode != 'RGB':
+            image = image.convert('RGB')
 
+        # The crop can extend past the image when more bleed is wanted than the image
+        # has. Only resize the part inside the image and leave the rest black.
+        inner_left = max(left, 0)
+        inner_upper = max(upper, 0)
+        inner_right = min(right, target_size[0])
+        inner_lower = min(lower, target_size[1])
+
+        # Scale cropping to original image coords
+        w_orig, h_orig = image.size
         scale_x = w_orig / target_size[0]
         scale_y = h_orig / target_size[1]
 
         crop_box = (
-            left * scale_x,
-            upper * scale_y,
-            right * scale_x,
-            lower * scale_y
+            inner_left * scale_x,
+            inner_upper * scale_y,
+            min(inner_right * scale_x, w_orig),
+            min(inner_lower * scale_y, h_orig)
         )
 
-        return image.transform(size=(right - left, lower - upper), method=Image.EXTENT, data=crop_box)
+        resized = image.resize(
+            size=(inner_right - inner_left, inner_lower - inner_upper),
+            resample=Image.Resampling.LANCZOS,
+            box=crop_box
+        )
+
+        size = (right - left, lower - upper)
+        if resized.size == size:
+            return resized
+
+        padded = Image.new(mode='RGB', size=size)
+        padded.paste(resized, (inner_left - left, inner_upper - upper))
+        return padded
 
 
     def adjust_image(self, image: PILImageType, has_bleed: bool) -> PILImageType:
