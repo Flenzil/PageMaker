@@ -261,7 +261,7 @@ def page_maker(args: CLIArgs, cards: list[DoubleSidedCard]):
     
     # Optionally save images as .pdf
     if args.save_as_pdf:
-        page_width_in_mm = int(helpers.convert_pixels_to_mm(args.card_width, args.page_width))
-        page_height_in_mm = int(helpers.convert_pixels_to_mm(args.card_width, args.page_height))
+        page_width_in_mm = round(helpers.convert_pixels_to_mm(args.card_width, args.page_width))
+        page_height_in_mm = round(helpers.convert_pixels_to_mm(args.card_width, args.page_height))
         save_pages_as_pdf(width=page_width_in_mm, height=page_height_in_mm, collate=args.collate_back_pages)
 

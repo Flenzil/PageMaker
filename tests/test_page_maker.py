@@ -78,6 +78,14 @@ class TestPageMaker(unittest.TestCase):
             dpi, _ = page.info['dpi']
             self.assertAlmostEqual(page.width / dpi * 25.4, 210, delta=0.5)
 
+    def test_pdf_page_is_a4(self):
+        self.args.kwargs['save_as_pdf'] = True
+        with patch.object(page_maker, 'save_pages_as_pdf') as save_pages_as_pdf:
+            page_maker.page_maker(self.args, [self.make_card('a', 'red') // None])
+
+        self.assertEqual(save_pages_as_pdf.call_args.kwargs['width'], 210)
+        self.assertEqual(save_pages_as_pdf.call_args.kwargs['height'], 297)
+
     def test_failed_save_raises_instead_of_hanging(self):
         async def failing_save(page, name):
             raise OSError('disk full')
