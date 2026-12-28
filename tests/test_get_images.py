@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from aiohttp import ClientSession, web
 from PIL import Image
+from rich.progress import Progress
 
 import src.get_images as get_images
 import src.params as params
@@ -70,6 +72,80 @@ class TestGetImageFromDisk(GetImagesTestCase):
         with self.assertRaisesRegex(Exception, 'mine.png'):
             asyncio.run(get_images.get_image_from_disk(card))
         self.assertTrue(card.image_path.exists())
+
+
+class TestDownloads(GetImagesTestCase):
+    '''Downloads from a local server standing in for Google Drive.
+
+    self.responses maps card ids to a list of responses, given in order: bytes for an image,
+    an int for a http status or 'disconnect' to drop the connection.
+    '''
+    def setUp(self):
+        super().setUp()
+        self.responses = {}
+        self.requests = []
+
+    async def handle_request(self, request):
+        id = request.query['id']
+        self.requests.append(id)
+        response = self.responses[id].pop(0)
+
+        if response == 'disconnect':
+            request.transport.close()
+            return web.Response()
+        if isinstance(response, int):
+            return web.Response(status=response)
+        return web.Response(body=response, content_type='image/png')
+
+    def run_with_server(self, coroutine_function, *args):
+        async def run():
+            app = web.Application()
+            app.router.add_get('/', self.handle_request)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, '127.0.0.1', 0)
+            await site.start()
+            port = site._server.sockets[0].getsockname()[1]
+            real_get = ClientSession.get
+
+            def local_get(session, url, **kwargs):
+                return real_get(session, f"http://127.0.0.1:{port}/?{url.split('?')[1]}", **kwargs)
+
+            try:
+                with patch.object(ClientSession, 'get', local_get):
+                    return await coroutine_function(*args)
+            finally:
+                await runner.cleanup()
+
+        return asyncio.run(run())
+
+    def download(self, card):
+        async def run():
+            async with ClientSession() as session:
+                progress = Progress()
+                task_id = progress.add_task('', name='')
+                return await get_images.download_image(session, card, progress, task_id)
+
+        return self.run_with_server(run)
+
+    def test_temporary_failures_are_retried(self):
+        data = image_bytes()
+        for failure in (503, 429, 'disconnect', data[:len(data) // 2]):
+            with self.subTest(failure=failure if not isinstance(failure, bytes) else 'truncated'):
+                self.responses = {'a': [failure, data]}
+                self.assertEqual(self.download(self.make_card('a')), data)
+
+    def test_gives_up_after_max_retries(self):
+        self.responses = {'a': [503] * 10}
+        with self.assertRaisesRegex(Exception, 'Unable to retrieve image for a'):
+            self.download(self.make_card('a'))
+        self.assertEqual(len(self.requests), params.MAX_DOWNLOAD_RETRIES)
+
+    def test_missing_image_is_not_retried(self):
+        self.responses = {'a': [404] * 10}
+        with self.assertRaises(Exception):
+            self.download(self.make_card('a'))
+        self.assertEqual(len(self.requests), 1)
 
 
 if __name__ == '__main__':

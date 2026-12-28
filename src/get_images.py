@@ -96,7 +96,7 @@ async def update_progess_bar(
     Returns:
         (bytearray): Image pixel data
     '''
-    progress.update(task_id, total=total, visible=True)
+    progress.update(task_id, total=total, completed=0, visible=True)
     data = bytearray()
     async for chunk in response.content.iter_chunked(params.download_chunk_size):
 
@@ -149,6 +149,7 @@ async def handle_quota_exceeded_response(session:aiohttp.ClientSession, card: Ca
     url = f'{url_base}?id={card.id}'
 
     async with session.get(url, headers=headers) as response:
+        response.raise_for_status()
         data = await response.read()
         image_type = helpers.detect_b64_image_type(await response.read())
 
@@ -195,8 +196,7 @@ async def handle_response(response: aiohttp.ClientResponse, progress: Progress, 
     Returns:
         (bytearray): Raw image data
     '''
-    if response.status != 200:
-        raise Exception(f'HTTP error: {response.status} for {response.url}')
+    response.raise_for_status()
 
     response_type = response.headers.get('Content-Type', '')
 
@@ -219,6 +219,12 @@ async def handle_response(response: aiohttp.ClientResponse, progress: Progress, 
 
     else:
         raise Exception(f'Unable to parse response for {response.url}')
+
+
+def check_image_data(data: bytearray) -> None:
+    '''Raise OSError if data is not a complete image'''
+    with Image.open(io.BytesIO(data)) as image:
+        image.load()
 
 
 async def download_image(session: aiohttp.ClientSession, card: Card, progress: Progress, task_id: TaskID) -> bytearray:
@@ -246,40 +252,39 @@ async def download_image(session: aiohttp.ClientSession, card: Card, progress: P
                   " Chrome/116.0.0.0 Safari/537.36"
     }
 
+    last_error = None
+
     for attempt in range(params.MAX_DOWNLOAD_RETRIES):
-        async with session.get(url, cookies=cookies, headers=headers) as response:
-            try:
+        try:
+            async with session.get(url, cookies=cookies, headers=headers) as response:
+                try:
+                    card_data = await handle_response(response, progress, task_id)
 
-                card_data = await handle_response(response, progress, task_id)
-                return card_data
+                except exceptions.QuotaExceededException:
+                    card_data = await handle_quota_exceeded_response(session, card, headers)
 
-            except exceptions.QuotaExceededException:
-                card_data = await handle_quota_exceeded_response(session, card, headers)
-                return card_data
+                except exceptions.ConfirmationNeededException:
+                    cookies = response.cookies
+                    html = await response.text()
+                    url = handle_confirmation_page_response(html, url)
+                    continue
 
-            except exceptions.ConfirmationNeededException:
-                cookies = response.cookies
-                html = await response.text()
-                url = handle_confirmation_page_response(html, url)
+            await asyncio.to_thread(check_image_data, card_data)
+            return card_data
 
-            except exceptions.NoImageDataException:
-                pass
+        except aiohttp.ClientResponseError as e:
+            # Other client errors e.g 404 won't be fixed by trying again
+            if e.status < 500 and e.status not in (408, 429):
+                raise
+            last_error = e
 
-            except asyncio.exceptions.TimeoutError:
-                pass
+        # OSError includes images that Pillow is unable to read
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError, exceptions.NoImageDataException) as e:
+            last_error = e
 
-            except OSError as e:
-                if 'semaphore timeout' in str(e):
-                    pass
-                else:
-                    raise(e)
+        await asyncio.sleep(min(params.backoff_mult ** attempt, params.MAX_BACKOFF))
 
-
-            await asyncio.sleep(min(params.backoff_mult ** attempt, params.MAX_BACKOFF))
-            continue
-                    
-    else:
-        raise Exception(f'Unable to retrieve image for {card}')
+    raise Exception(f'Unable to retrieve image for {card}') from last_error
 
 
 async def save_image(image: bytearray, card: Card) -> None:
