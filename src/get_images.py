@@ -70,6 +70,10 @@ async def get_image_from_disk(card: Card) -> PILImageType|None:
             continue
 
         except OSError:
+            #Never delete the user's own images, they can't be redownloaded
+            if path.parent == params.CUSTOM_IMAGE_PATH:
+                raise Exception(f'Unable to read custom image {path}')
+
             #Truncated image, redownload image
             Path.unlink(path)
             break
