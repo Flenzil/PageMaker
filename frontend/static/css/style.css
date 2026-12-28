@@ -1,3 +1,9 @@
+@font-face {
+  font-family: "Space Mono";
+  src: url("../fonts/SpaceMono-Bold.woff2") format("woff2");
+  font-weight: 700 900;
+}
+
 /* A cutting mat with paper on it: dashed lines are where to cut, and everything has a hard shadow */
 :root {
   --bg-colour: rgb(214, 234, 228);
@@ -30,7 +36,7 @@ html.dark-mode {
 html * {
   font-weight: 900 !important;
   text-transform: uppercase !important;
-  font-family: "FreeMono", monospace;
+  font-family: "Space Mono", monospace;
   transition: background-color var(--transition-time),
               color var(--transition-time),
               border-color var(--transition-time) !important;
