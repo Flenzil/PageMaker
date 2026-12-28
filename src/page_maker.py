@@ -42,28 +42,38 @@ def release_card_images(card: DoubleSidedCard):
     '''Close pillow images after they have been added to pages to release memory'''
     if card.front is not None and card.front.image is not None:
         card.front.image.close()
+        card.front.image = None
     if card.back is not None and card.back.image is not None and not card.has_generic_back:
         card.back.image.close()
+        card.back.image = None
 
 
-async def fill_pages(cards: list[DoubleSidedCard], pages: list[Page], save_queue: asyncio.Queue) -> None:
+async def fill_pages(cards: list[DoubleSidedCard], args: CLIArgs, page_sem: asyncio.Semaphore, save_queue: asyncio.Queue, pages_with_backs: int) -> None:
     '''Add card images to pages and enqueues pages to be saved by background workers concurrently.'''
     current_page = 1
+    page = None
+
     for card in cards:
         for _ in range(card.copies):
-            page = pages[current_page - 1]
+
+            if page is None:
+                await page_sem.acquire()
+                page = Page(args, (current_page <= pages_with_backs))
+
+            #page = pages[current_page - 1]
 
             await add_card_to_page(card, page)
 
             if page.is_full:
-                save_queue.put_nowait((page, str(current_page)))
+                save_queue.put_nowait((page, str(current_page), page_sem))
+                page = None
                 current_page += 1
                 continue
 
         release_card_images(card)
 
-    if current_page <= len(pages):
-        save_queue.put_nowait((pages[-1], str(current_page)))
+    if page is not None:
+        save_queue.put_nowait((page, str(current_page), page_sem))
 
 
 def sort_pages_numerically(page_name):
@@ -111,10 +121,11 @@ async def page_saver(queue: asyncio.Queue) -> None:
     Saves pages to disk. Worker consumes pages from queue
     '''
     while True:
-        page, name = await queue.get()
+        page, name, page_sem = await queue.get()
         if page is None:
             break
         await save_pages(page, name)
+        page_sem.release()
         queue.task_done()
 
 
@@ -195,14 +206,16 @@ async def create_pages(args: CLIArgs, cards: list[DoubleSidedCard]) -> None:
     total_pages, pages_with_backs = calculate_number_of_pages(cards, args)
 
     # Create blank pages
-    pages = initialise_pages(args, total_pages, pages_with_backs)
+    #pages = initialise_pages(args, total_pages, pages_with_backs)
 
     # Create queue and workers for saving pages
     save_queue = asyncio.Queue()
     savers = create_workers(save_queue, page_saver, params.number_of_saving_workers)
 
+    page_sem = asyncio.Semaphore(params.max_pages_in_memory)
+
     # Populate pages with card images
-    await fill_pages(cards, pages, save_queue)
+    await fill_pages(cards, args, page_sem, save_queue, pages_with_backs)
 
     # Save pages
     await save_queue.join()

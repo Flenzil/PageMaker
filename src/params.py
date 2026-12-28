@@ -72,7 +72,8 @@ max_simultaneous_downloads = 10
 
 
 # Amount of background workers for saving pages concurrently
-number_of_saving_workers = 4
+number_of_saving_workers = 2
+max_pages_in_memory = 2
 
 try:
     from src.params_local import * #NOQA
