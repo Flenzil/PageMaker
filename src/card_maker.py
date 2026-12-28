@@ -13,9 +13,9 @@ Extracts card information from the xml file of an MPCFill project, creates cards
 images and combines front and back sides into DoubleSidedCard objects.
 '''
 
-def guess_bleed(width: int, height: int) -> bool:
+def guess_trim(width: int, height: int) -> float:
     '''
-    Guess whether an image has bleed from its size. The same amount on every side makes the shape of a card
+    Guess how much of an image lies outside of the card from its size, see CustomImage. The same amount on every side makes the shape of a card
     a bit wider: from 1.40 times as high as it is wide without, to 1.36 with the usual 1/8" of bleed.
     '''
     ratio_with_bleed = (
@@ -24,7 +24,8 @@ def guess_bleed(width: int, height: int) -> bool:
     )
     # Halfway between both, and as much on the other side. Anything else isn't the shape of a card
     margin = (params.card_ratio - ratio_with_bleed) / 2
-    return abs(height / width - ratio_with_bleed) < margin
+    has_bleed = abs(height / width - ratio_with_bleed) < margin
+    return params.mpcfill_bleed if has_bleed else 0
 
 
 def create_custom_card(image: CustomImage, slots: list[str], image_dir: Path) -> Card:
@@ -37,9 +38,9 @@ def create_custom_card(image: CustomImage, slots: list[str], image_dir: Path) ->
         slots=slots,
         name=image.file_name,
         id=f'custom:{image.file_name}',
-        has_bleed=image.has_bleed,
         image_path=image_dir / image.file_name,
-        is_custom=True
+        is_custom=True,
+        trim=image.trim
     )
 
 

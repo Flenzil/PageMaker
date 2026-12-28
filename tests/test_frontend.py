@@ -103,11 +103,11 @@ class TestFrontend(unittest.TestCase):
             added.append(self.add_image(buffer.getvalue()).json)
 
         front, back = added
-        self.assertEqual([image['has_bleed'] for image in added], [False, True])
+        self.assertEqual([image['trim'] for image in added], [0, 3.175])
 
         images = json.dumps([
-            {'file_name': front['name'], 'back_of': None, 'copies': 4, 'has_bleed': False},
-            {'file_name': back['name'], 'back_of': 'green', 'copies': 1, 'has_bleed': True},
+            {'file_name': front['name'], 'back_of': None, 'copies': 4, 'trim': 0},
+            {'file_name': back['name'], 'back_of': 'green', 'copies': 1, 'trim': 3.175},
         ])
 
         response = self.post('/preview', custom_images=images).json
@@ -131,7 +131,8 @@ class TestFrontend(unittest.TestCase):
 
         for images in (
             'junk', '1', '["a.png"]', '[{}]', '[{"file_name": "../a.png"}]', '[{"file_name": "a.png", "copies": 0}]',
-            '[{"file_name": "a.png", "copies": 1000000}]', '[{"file_name": "a.png", "back_of": "missing"}]',
+            '[{"file_name": "a.png", "copies": 1000000}]', '[{"file_name": "a.png", "trim": -1}]',
+            '[{"file_name": "a.png", "back_of": "missing"}]',
         ):
             with self.subTest(images=images):
                 self.assertEqual(self.post('/preview', custom_images=images).status_code, 400)

@@ -30,7 +30,7 @@ class TestPageMaker(unittest.TestCase):
     def make_card(self, name, colour):
         image_path = self.image_path / f'{name}.png'
         Image.new('RGB', (300, 420), colour).save(image_path)
-        return Card(copies=1, slots=['1'], name=name, id=name, has_bleed=True, image_path=image_path)
+        return Card(copies=1, slots=['1'], name=name, id=name, image_path=image_path)
 
     def test_only_needed_images_are_in_memory(self):
         cards = [self.make_card(str(i), 'red') // None for i in range(30)]

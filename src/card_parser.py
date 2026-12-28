@@ -21,7 +21,6 @@ class CardParser:
             id=self.get_id(),
             slots=self.get_slots(),
             copies=self.get_copies(),
-            has_bleed=True, # True of all MPCFill images
             image_path=self.get_image_path()
         )
 

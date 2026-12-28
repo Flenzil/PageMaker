@@ -38,7 +38,7 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 
 class TestCreateCustomCards(unittest.TestCase):
     def setUp(self):
-        self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', has_bleed=True, image_path=Path('sol.png'))
+        self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', image_path=Path('sol.png'))
 
     def create(self, *images):
         return src.card_maker.create_custom_cards(images, [self.front], Path('custom'))
@@ -54,11 +54,11 @@ class TestCreateCustomCards(unittest.TestCase):
     def test_custom_front_and_back(self):
         # The back comes first, as images can be given in any order
         fronts, backs = self.create(
-            CustomImage('back.png', back_of='front.png'), CustomImage('front.png', copies=3, has_bleed=True)
+            CustomImage('back.png', back_of='front.png'), CustomImage('front.png', copies=3, trim=3.175)
         )
 
-        self.assertEqual((fronts[0].name, fronts[0].copies, fronts[0].has_bleed), ('front.png', 3, True))
-        self.assertEqual((backs[0].name, backs[0].copies, backs[0].has_bleed), ('back.png', 3, False))
+        self.assertEqual((fronts[0].name, fronts[0].copies, fronts[0].trim), ('front.png', 3, 3.175))
+        self.assertEqual((backs[0].name, backs[0].copies, backs[0].trim), ('back.png', 3, 0))
         self.assertEqual(fronts[0].slots, backs[0].slots)
         self.assertNotEqual(fronts[0].id, backs[0].id)
 
@@ -80,7 +80,7 @@ class TestCreateCustomCards(unittest.TestCase):
                     self.create(CustomImage(name))
 
 
-class TestGuessBleed(unittest.TestCase):
+class TestGuessTrim(unittest.TestCase):
     def test_common_sizes(self):
         for size, has_bleed in (
             ((745, 1040), False),   # Scryfall
@@ -94,12 +94,12 @@ class TestGuessBleed(unittest.TestCase):
             ((1040, 745), False),
         ):
             with self.subTest(size=size):
-                self.assertEqual(src.card_maker.guess_bleed(*size), has_bleed)
+                self.assertEqual(src.card_maker.guess_trim(*size), 3.175 if has_bleed else 0)
 
 
 class TestCombineFrontAndBacks(unittest.TestCase):
     def make_card(self, name, slots):
-        return Card(copies=len(slots), slots=slots, name=name, id=name, has_bleed=True, image_path=Path(name))
+        return Card(copies=len(slots), slots=slots, name=name, id=name, image_path=Path(name))
 
     def combine(self, *args, **kwargs):
         cards = src.card_maker.combine_front_and_backs(*args, **kwargs)

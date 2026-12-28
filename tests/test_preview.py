@@ -8,7 +8,7 @@ from src.preview import describe_pages
 
 
 def make_side(name, slots):
-    return Card(copies=len(slots), slots=slots, name=name, id=name, has_bleed=True, image_path=Path(name))
+    return Card(copies=len(slots), slots=slots, name=name, id=name, image_path=Path(name))
 
 
 class TestDescribePages(unittest.TestCase):

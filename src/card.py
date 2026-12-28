@@ -15,10 +15,9 @@ class Card:
                                    for matching to back sides.
         name (str):                Name of card.
         id (str):                  Google Drive ID for card image.
-        has_bleed (bool):          True if card has extra space around card; true of all MPCFill
-                                   images, assumed False otherwise.
         image_path (Path):         Path to image on disk
         is_custom (bool):          True if the image belongs to the user, rather than MPCFill.
+        trim (float):              How much to cut off of a custom image, see CustomImage.
         images (dict):             Images ready to be placed on a page, with bleed (True) and without
                                    (False). Only set while the card is being added to pages.
     '''
@@ -27,9 +26,9 @@ class Card:
 
     name: str
     id: str
-    has_bleed: bool
     image_path: Path
     is_custom: bool = False
+    trim: float = 0
     images: dict[bool, PILImageType] = field(default_factory=dict, init=False, repr=False)
 
     def __repr__(self) -> str:
@@ -56,12 +55,13 @@ class CustomImage:
                             of a card in the project or the file_name of another custom image. None makes
                             it the front of a new card.
         copies (int):       Number of copies of a new card. Backs have as many as their front.
-        has_bleed (bool):   True if the image has the usual 1/8" of bleed around the card, see guess_bleed.
+        trim (float):       How much lies outside of the card on each side of the image, in mm once printed.
+                            0 if the image is just the card, or 3.175 for the usual 1/8" of bleed.
     '''
     file_name: str
     back_of: str|None = None
     copies: int = 1
-    has_bleed: bool = False
+    trim: float = 0
 
 
 class DoubleSidedCard:

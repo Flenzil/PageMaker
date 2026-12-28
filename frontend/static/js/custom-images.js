@@ -10,7 +10,8 @@ const dropDetails = document.getElementById("image-drop-details");
 // url:    to show it with
 // backOf: id of a card in the deck or name of another custom image, or null if it is a new card
 // copies: only used for new cards, as backs have as many as their front
-// hasBleed: whether there is extra artwork around the card
+// trim:   how much to cut off around the card, in mm
+// bitmap: smaller version to draw the preview with
 let images = [];
 let deckCards = [];
 let adding = 0;
@@ -67,14 +68,14 @@ function createRow(image) {
     copies.value = image.copies;
   });
 
-  const bleed = row.querySelector("input[type=checkbox]");
-  bleed.checked = image.hasBleed;
-  bleed.addEventListener("change", () => {
-    image.hasBleed = bleed.checked;
+  const edges = row.querySelector(".custom-image-edges select");
+  edges.value = image.trim;
+  edges.addEventListener("change", () => {
+    image.trim = Number(edges.value);
     notify();
   });
 
-  const select = row.querySelector("select");
+  const select = row.querySelector(".custom-image-use select");
   select.setAttribute("aria-label", `Use ${image.label} as`);
   select.add(new Option("New card", ""));
 
@@ -90,7 +91,7 @@ function createRow(image) {
     image.backOf = select.value || null;
     update();
     // The row has been replaced
-    list.children[images.indexOf(image)].querySelector("select").focus();
+    list.children[images.indexOf(image)].querySelector(".custom-image-use select").focus();
   });
 
   const removeButton = row.querySelector("button");
@@ -119,11 +120,11 @@ function draw() {
 // Use changes that don't affect what can be chosen, so that the list doesn't need to be drawn again
 function notify() {
   setCustomImages(
-    images.map(({ name, backOf, copies, hasBleed }) => ({
+    images.map(({ name, backOf, copies, trim }) => ({
       file_name: name,
       back_of: backOf,
       copies,
-      has_bleed: hasBleed,
+      trim,
     })),
   );
   document.dispatchEvent(new Event("custom-images-changed"));
@@ -157,8 +158,9 @@ export async function addImages(files) {
     try {
       const data = new FormData();
       data.append("image", file);
-      const { name, has_bleed: hasBleed } = await request("/custom-images", { method: "POST", body: data });
-      images.push({ name, label: file.name, url: URL.createObjectURL(file), backOf: null, copies: 1, hasBleed });
+      const { name, trim } = await request("/custom-images", { method: "POST", body: data });
+      const bitmap = await createImageBitmap(file, { resizeHeight: 1000, resizeQuality: "high" });
+      images.push({ name, label: file.name, url: URL.createObjectURL(file), bitmap, backOf: null, copies: 1, trim });
     } catch (error) {
       errors.push(error.message);
     }

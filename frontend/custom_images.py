@@ -3,14 +3,15 @@ import tempfile
 import time
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
-from src.card_maker import guess_bleed
+from src.card_maker import guess_trim
 from src.exceptions import ImageException
 
 # How long images can be used for after adding them
 KEEP_SECONDS = 24 * 60 * 60
-EXTENSIONS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'BMP': '.bmp', 'TIFF': '.tiff', 'GIF': '.gif'}
+# Those that browsers can show
+EXTENSIONS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'BMP': '.bmp', 'GIF': '.gif'}
 
 
 class CustomImages:
@@ -34,7 +35,7 @@ class CustomImages:
 
         Returns:
             (dict): name that it is stored as, which can't be guessed so that it is only known to its
-                    owner, and has_bleed, which is only likely to be right
+                    owner, and trim, which is only likely to be right
         '''
         self.remove_old()
 
@@ -43,14 +44,14 @@ class CustomImages:
                 # Finds images that are damaged further on
                 image.load()
                 extension = EXTENSIONS[image.format]
-                has_bleed = guess_bleed(*image.size)
+                trim = guess_trim(*ImageOps.exif_transpose(image).size)
         except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as e:
             raise ImageException(f'{original_name} is not an image that can be used.') from e
 
         name = secrets.token_hex(16) + extension
         file.seek(0)
         (self.path / name).write_bytes(file.read())
-        return {'name': name, 'has_bleed': has_bleed}
+        return {'name': name, 'trim': trim}
 
     def remove_old(self) -> None:
         for path in self.path.iterdir():

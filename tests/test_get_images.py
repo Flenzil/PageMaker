@@ -39,7 +39,7 @@ class GetImagesTestCase(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def make_card(self, id):
-        return Card(copies=1, slots=['1'], name=id, id=id, has_bleed=True, image_path=self.image_path / f'{id}.png')
+        return Card(copies=1, slots=['1'], name=id, id=id, image_path=self.image_path / f'{id}.png')
 
 
 class TestSaveImage(GetImagesTestCase):

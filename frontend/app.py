@@ -6,6 +6,7 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import HTTPException
 
+import src.params as params
 from frontend.custom_images import CustomImages
 from frontend.jobs import Jobs
 from src.card import Card, CustomImage
@@ -22,6 +23,7 @@ custom_images = CustomImages()
 
 # Of each custom image
 MAX_COPIES = 999
+MAX_TRIM = 20 # mm
 
 SLIDERS = {
     'spacing': {'min': 0, 'max': 2, 'step': 0.05, 'unit': 'mm'},
@@ -98,7 +100,7 @@ def get_custom_images_from_form() -> list[CustomImage]:
             isinstance(image.file_name, str)
             and isinstance(image.back_of, str|None)
             and type(image.copies) is int and 1 <= image.copies <= MAX_COPIES
-            and type(image.has_bleed) is bool
+            and type(image.trim) in (int, float) and 0 <= image.trim <= MAX_TRIM
             for image in images
         )
     except (ValueError, TypeError):
@@ -120,8 +122,10 @@ def get_project_from_form() -> Project|None:
 
 def example_project() -> Project:
     '''Something to show in the preview before a deck is chosen. Has backs, so that bleed is visible.'''
+    image_path = Path(app.static_folder) / 'vma-4-black-lotus.png'
+
     def side(name: str, slots: list[str]) -> Card:
-        return Card(copies=len(slots), slots=slots, name=name, id='example', has_bleed=False, image_path=Path())
+        return Card(len(slots), slots, name, id='example', image_path=image_path, is_custom=True)
 
     # Enough to fill any page
     slots = [str(i) for i in range(500)]
@@ -140,7 +144,7 @@ def show_http_exception(e: HTTPException):
 
 @app.get('/')
 def index():
-    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()), max_copies=MAX_COPIES)
+    return render_template('base.html', page_kwargs=get_args_from_parser(create_parser()), max_copies=MAX_COPIES, params=params)
 
 
 @app.post('/preview')

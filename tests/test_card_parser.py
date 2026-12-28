@@ -39,7 +39,6 @@ class TestCardParser(unittest.TestCase):
         self.assertEqual(card.id, "1234abcd")
         self.assertEqual(card.slots, ['1', '2', '3'])
         self.assertEqual(card.copies, 3)
-        self.assertEqual(card.has_bleed, True)
         self.assertEqual(card.image_path, params.IMAGE_PATH / "Sol Ring (Cool Image) [MH3] (1234abcd).png")
 
     def test_combine_card(self):
@@ -52,11 +51,9 @@ class TestCardParser(unittest.TestCase):
         self.assertEqual(card.front.id, "1234abcd")
         self.assertEqual(card.slots, ['1', '2', '3'])
         self.assertEqual(card.copies, 3)
-        self.assertEqual(card.front.has_bleed, True)
         self.assertEqual(card.front.image_path, params.IMAGE_PATH / "Sol Ring (Cool Image) [MH3] (1234abcd).png")
         self.assertEqual(card.back.id, "4567efgh") 
         self.assertEqual(card.back.name, "Black Lotus") 
-        self.assertEqual(card.back.has_bleed, True) 
         self.assertEqual(card.back.image_path, params.IMAGE_PATH / "Black Lotus [alpha] (4567efgh).jpg") 
 
 

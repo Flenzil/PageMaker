@@ -179,10 +179,15 @@ main {
   background-color: black;
 }
 
-.preview-bleed img {
+.preview-bleed :is(img, canvas) {
   position: absolute;
   max-width: none;
   filter: brightness(var(--brightness, 1));
+}
+
+.preview-bleed canvas {
+  width: 100%;
+  height: 100%;
 }
 
 .preview-card-name {

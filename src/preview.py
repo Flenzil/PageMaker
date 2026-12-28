@@ -1,6 +1,13 @@
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import ExifTags, Image
+
 from src.card import Card
+from src.card_images import get_card_area
 from src.card_maker import combine_and_sort
 from src.core import Project
+from src.exceptions import ImageException
 from src.layout import Layout
 from src.options import Options
 from src.page import Page
@@ -12,14 +19,40 @@ same calculations as making the pages does, so that both always match.
 '''
 
 
+@lru_cache(maxsize=1000)
+def get_custom_image_size(path: Path) -> tuple[int, int]:
+    '''Width and height of an image the right way up, without decoding it'''
+    try:
+        with Image.open(path) as image:
+            width, height = image.size
+            sideways = image.getexif().get(ExifTags.Base.Orientation, 1) >= 5
+    except OSError as e:
+        raise ImageException('A custom image is no longer available. Add it again.') from e
+
+    return (height, width) if sideways else (width, height)
+
+
 def describe_side(side: Card, page: Page, x: int, y: int) -> dict:
     '''Position of one side of a card, and of its image within that, in percentages'''
     layout = page.layout
     bleed_x, bleed_y = (layout.card_bleed_x, layout.card_bleed_y) if page.keep_bleed else (0, 0)
     width = layout.card_width + 2 * bleed_x
     height = layout.card_height + 2 * bleed_y
-    # Bleed that the image itself has. The part that isn't wanted is cropped, by being outside of the card
-    image_bleed = layout.mpcfill_bleed if side.has_bleed else 0
+    # Position of the whole image. What isn't wanted is cropped, by being outside of the card
+    if side.is_custom:
+        image_width, image_height = get_custom_image_size(side.image_path)
+        area_left, area_top, area_width, area_height = get_card_area((image_width, image_height), side.trim)
+        scale_x = layout.card_width / area_width
+        scale_y = layout.card_height / area_height
+        image = (
+            bleed_x - area_left * scale_x, bleed_y - area_top * scale_y, image_width * scale_x, image_height * scale_y
+        )
+    else:
+        image_bleed = layout.mpcfill_bleed
+        image = (
+            bleed_x - image_bleed, bleed_y - image_bleed,
+            layout.card_width + 2 * image_bleed, layout.card_height + 2 * image_bleed
+        )
 
     return {
         'id': side.id,
@@ -29,10 +62,10 @@ def describe_side(side: Card, page: Page, x: int, y: int) -> dict:
         'width': 100 * width / layout.page_width,
         'height': 100 * height / layout.page_height,
         'image': {
-            'left': 100 * (bleed_x - image_bleed) / width,
-            'top': 100 * (bleed_y - image_bleed) / height,
-            'width': 100 * (layout.card_width + 2 * image_bleed) / width,
-            'height': 100 * (layout.card_height + 2 * image_bleed) / height,
+            'left': 100 * image[0] / width,
+            'top': 100 * image[1] / height,
+            'width': 100 * image[2] / width,
+            'height': 100 * image[3] / height,
         },
         'crop_marks': {
             'left': 100 * bleed_x / width,
