@@ -2,19 +2,12 @@ import unittest
 from pathlib import Path
 import src.card_maker
 from src.card import Card
-import tests.mock_xmls
+from tests.mock_xmls import MockXMLs
 from unittest.mock import MagicMock, patch
 
 class TestGetCardsInfoFromXML(unittest.TestCase):
-    def custom_open(self, filename):
-        mock_file = MagicMock()
-        mock_file.__enter__.return_value = getattr(tests.mock_xmls.MockXMLs(), str(filename))()
-        return mock_file
-
-
     def test_2_fronts_1_back_generic_back(self):
-        with patch('builtins.open', self.custom_open):
-            fronts, backs, generic_back = src.card_maker.get_cards_info_from_xml(Path('xml_2fronts_1backs_generic_back'))
+        fronts, backs, generic_back = src.card_maker.get_cards_info_from_xml(MockXMLs().xml_2fronts_1backs_generic_back())
 
         self.assertEqual(len(fronts), 2)
         self.assertEqual(len(backs), 1)
@@ -26,8 +19,7 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 
 
     def test_2_fronts_0_back_generic_back(self):
-        with patch('builtins.open', self.custom_open):
-            fronts, backs, generic_back = src.card_maker.get_cards_info_from_xml(Path('xml_2fronts_0backs_generic_back'))
+        fronts, backs, generic_back = src.card_maker.get_cards_info_from_xml(MockXMLs().xml_2fronts_0backs_generic_back())
 
         self.assertEqual(len(fronts), 2)
         self.assertEqual(len(backs), 0)
@@ -39,9 +31,8 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 
 
     def test_empty(self):
-        with self.assertRaises(Exception):
-            with patch('builtins.open', self.custom_open):
-                fronts, backs, generic_back = src.card_maker.get_cards_info_from_xml(Path('xml_empty'))
+        with self.assertRaisesRegex(Exception, 'XML file is empty'):
+            src.card_maker.get_cards_info_from_xml(MockXMLs().xml_empty())
 
 
 
