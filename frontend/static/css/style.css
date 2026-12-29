@@ -596,6 +596,8 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
 }
 
 .preview-bleed canvas {
+  /* Otherwise it starts in the middle, like the text of a button */
+  inset: 0;
   width: 100%;
   height: 100%;
 }
