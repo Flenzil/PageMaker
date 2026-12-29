@@ -12,18 +12,11 @@
     <img alt="">
     <div class="custom-image-options">
       <span class="custom-image-name"></span>
-      <label class="custom-image-edges" data-tooltip="What to cut off around the card. Guessed from the shape of the image: if the preview looks right, it is right.">
-        Edges
-        <select>
-          <option value="0">Nothing to cut off</option>
-          <option value="{{ params.mpcfill_bleed }}">Standard print bleed</option>
-          <option value="adjust">Adjust...</option>
-        </select>
-      </label>
-      <label class="custom-image-use">
-        <span></span>
-        <select></select>
-      </label>
+      <div class="custom-image-use segments" role="radiogroup">
+        <label><input type="radio" value="new"> New card</label>
+        <label><input type="radio" value="back"> Back of</label>
+      </div>
+      <select class="custom-image-front"></select>
       <div class="custom-image-copies">
         Copies
         <div class="stepper">
@@ -32,6 +25,14 @@
           <button type="button" class="up" data-step="1" aria-label="More copies"></button>
         </div>
       </div>
+      <label class="custom-image-edges" data-tooltip="What to cut off around the card. Guessed from the shape of the image: if the preview looks right, it is right.">
+        Edges
+        <select>
+          <option value="0">Nothing to cut off</option>
+          <option value="{{ params.mpcfill_bleed }}">Standard print bleed</option>
+          <option value="adjust">Adjust...</option>
+        </select>
+      </label>
     </div>
     <button type="button" class="chunky-button custom-image-remove">X</button>
   </li>

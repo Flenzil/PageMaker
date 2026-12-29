@@ -835,29 +835,47 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 
-.custom-image :is(label, .custom-image-copies) {
+.custom-image-edges {
+  order: 1;
+  max-width: 100%;
+}
+
+.custom-image :is(.custom-image-use, .custom-image-front, .custom-image-copies) {
+  order: 2;
+}
+
+.custom-image :is(.custom-image-edges, .custom-image-copies) {
   display: flex;
   align-items: center;
   gap: 1ch;
   white-space: nowrap;
 }
 
-.custom-image-use {
-  flex: 1 1 15ch;
-  min-width: 0;
-}
-
-.custom-image-edges {
-  max-width: 100%;
-}
-
-.custom-image-use span:empty {
-  display: none;
-}
-
+/* The edges and the card that it is the back of */
 .custom-image select {
   flex: 1;
   min-width: 0;
+}
+
+.custom-image-front {
+  flex: 1 1 15ch;
+}
+
+/* Wide enough for a line of its own for the name, and one for everything else */
+@container (min-width: 714px) {
+  .custom-image-options {
+    display: grid;
+    /* The edges are below each other, whatever is next to them */
+    grid-template-columns: max-content minmax(20ch, 1fr) minmax(0, 30ch);
+  }
+
+  .custom-image-name {
+    grid-column: 1 / -1;
+  }
+
+  .custom-image-edges {
+    order: 3;
+  }
 }
 
 .custom-image .chunky-button {

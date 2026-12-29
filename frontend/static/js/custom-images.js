@@ -76,6 +76,13 @@ async function chooseTrim(edges, image) {
   }
 }
 
+function setBackOf(image, backOf, focus) {
+  image.backOf = backOf;
+  update();
+  // The row has been replaced
+  list.children[images.indexOf(image)].querySelector(focus).focus();
+}
+
 function createRow(image) {
   const row = template.content.cloneNode(true).firstElementChild;
   row.querySelector("img").src = image.url;
@@ -83,8 +90,6 @@ function createRow(image) {
   const name = row.querySelector(".custom-image-name");
   name.textContent = image.label;
   name.dataset.tooltip = image.label;
-
-  row.querySelector(".custom-image-use span").textContent = image.backOf === null ? "" : "Back of";
 
   const copies = row.querySelector(".custom-image-copies input");
   const steps = row.querySelectorAll(".stepper button");
@@ -122,24 +127,25 @@ function createRow(image) {
   showTrim(edges, image.trim);
   edges.addEventListener("change", () => chooseTrim(edges, image));
 
-  const select = row.querySelector(".custom-image-use select");
-  select.setAttribute("aria-label", `Use ${image.label} as`);
-  select.add(new Option("New card", ""));
-
-  const fronts = document.createElement("optgroup");
-  fronts.label = "Back of";
-  fronts.append(...possibleFronts(image).map(({ id, name }) => new Option(name, id)));
-  if (fronts.childElementCount > 0) {
-    select.add(fronts);
+  const fronts = possibleFronts(image);
+  const use = row.querySelector(".custom-image-use");
+  use.setAttribute("aria-label", `Use ${image.label} as`);
+  for (const radio of use.querySelectorAll("input")) {
+    const isBack = radio.value === "back";
+    radio.name = `use-${image.name}`;
+    radio.checked = isBack === (image.backOf !== null);
+    radio.disabled = isBack && fronts.length === 0;
+    radio.addEventListener("change", () => {
+      setBackOf(image, isBack ? fronts[0].id : null, isBack ? ".custom-image-front" : ".custom-image-use input");
+    });
   }
 
-  select.value = image.backOf ?? "";
-  select.addEventListener("change", () => {
-    image.backOf = select.value || null;
-    update();
-    // The row has been replaced
-    list.children[images.indexOf(image)].querySelector(".custom-image-use select").focus();
-  });
+  const front = row.querySelector(".custom-image-front");
+  front.setAttribute("aria-label", `Card that ${image.label} is the back of`);
+  front.append(...fronts.map(({ id, name }) => new Option(name, id)));
+  front.value = image.backOf ?? "";
+  front.hidden = image.backOf === null;
+  front.addEventListener("change", () => setBackOf(image, front.value, ".custom-image-front"));
 
   const removeButton = row.querySelector(".custom-image-remove");
   removeButton.setAttribute("aria-label", `Remove ${image.label}`);
