@@ -1,5 +1,5 @@
 import { hasDeck, sendForm, showError } from "./api.js";
-import { findCustomImage, setDeckCards } from "./custom-images.js";
+import { findCustomImage } from "./custom-images.js";
 
 const preview = document.getElementById("preview");
 const pageName = document.getElementById("preview-page-name");
@@ -162,7 +162,6 @@ export async function updatePreview() {
     submitButton.disabled = !deck;
 
     if (deck) {
-      setDeckCards(deck.fronts);
       showSummary(deck);
     }
   } catch (error) {

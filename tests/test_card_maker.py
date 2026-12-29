@@ -39,9 +39,11 @@ class TestGetCardsInfoFromXML(unittest.TestCase):
 class TestCreateCustomCards(unittest.TestCase):
     def setUp(self):
         self.front = Card(copies=2, slots=['1', '2'], name='Sol Ring', id='1234abcd', image_path=Path('sol.png'))
+        # The last slot doesn't have a front
+        self.back = Card(copies=2, slots=['2', '9'], name='Treasure', id='treasure', image_path=Path('treasure.png'))
 
     def create(self, *images):
-        return src.card_maker.create_custom_cards(images, [self.front], Path('custom'))
+        return src.card_maker.create_custom_cards(images, [self.front], [self.back], Path('custom'))
 
     def test_custom_back_on_mpcfill_front(self):
         fronts, backs = self.create(CustomImage('my_back.png', back_of='1234abcd'))
@@ -82,6 +84,27 @@ class TestCreateCustomCards(unittest.TestCase):
             with self.subTest(images=images):
                 with self.assertRaisesRegex(InvalidProjectException, 'not enough copies'):
                     self.create(*images)
+
+    def test_replace_front(self):
+        fronts, backs = self.create(CustomImage('front.png', front_of='treasure'))
+
+        self.assertEqual([(front.name, front.slots) for front in fronts], [('front.png', ['2'])])
+        self.assertEqual(backs, [])
+
+    def test_both_sides_of_the_same_copy(self):
+        with self.assertRaisesRegex(InvalidProjectException, 'not enough copies'):
+            self.create(CustomImage('a.png', front_of='treasure'), CustomImage('b.png', back_of='1234abcd', copies=2))
+
+    def test_only_some_slots(self):
+        _, backs = self.create(CustomImage('back.png', back_of='1234abcd', slots=['2']))
+        self.assertEqual(backs[0].slots, ['2'])
+
+    def test_remove_slots(self):
+        other = Card(copies=1, slots=['3'], name='Other', id='other', image_path=Path('other.png'))
+        cards = src.card_maker.remove_slots([self.front, other], {'1', '3'})
+
+        self.assertEqual([(card.name, card.slots, card.copies) for card in cards], [('Sol Ring', ['2'], 1)])
+        self.assertEqual(self.front.slots, ['1', '2'])
 
     def test_custom_fronts_do_not_share_slots(self):
         fronts, backs = self.create(CustomImage('a.png', copies=2), CustomImage('b.png'))

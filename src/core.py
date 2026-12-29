@@ -52,10 +52,12 @@ def add_custom_images(project: Project, images: Iterable[CustomImage], image_dir
         image_dir (Path|None): Folder containing the images, CUSTOM_IMAGE_PATH if None
     '''
     fronts, backs = card_maker.create_custom_cards(
-        images, project.fronts, image_dir or params.CUSTOM_IMAGE_PATH
+        images, project.fronts, project.backs, image_dir or params.CUSTOM_IMAGE_PATH
     )
+    replaced = {slot for front in fronts for slot in front.slots}
+    project_fronts = card_maker.remove_slots(project.fronts, replaced)
     # Custom backs come first so that they replace any existing back for the same slots
-    return Project(project.fronts + fronts, backs + project.backs, project.generic_back)
+    return Project(project_fronts + fronts, backs + project.backs, project.generic_back)
 
 
 def build_pages(

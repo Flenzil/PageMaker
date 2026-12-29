@@ -54,14 +54,20 @@ class CustomImage:
         back_of (str|None): Which card to use it as the back of, replacing any back it already has: the id
                             of a card in the project or the file_name of another custom image. None makes
                             it the front of a new card.
-        copies (int|None):  Number of copies. For a back this is how many copies of that card to use it for,
-                            the others stay as they are. None is one copy of a new card, or all that are
-                            left of the card that it is the back of.
+        front_of (str|None): Which card to use it as the front of, by the id of the back in the project that
+                            it keeps. Replaces the front that it had. Can't be combined with back_of.
+        slots (list[str]|None): Only use the copies of that card in these slots, such as those with a certain
+                            other side. None can use all of them.
+        copies (int|None):  Number of copies. For a side of an existing card this is how many copies of that
+                            card to use it for, the others stay as they are. None is one copy of a new card,
+                            or all that are left of the existing one.
         trim (float):       How much lies outside of the card on each side of the image, in mm once printed.
                             0 if the image is just the card, or 3.175 for the usual 1/8" of bleed.
     '''
     file_name: str
     back_of: str|None = None
+    front_of: str|None = None
+    slots: list[str]|None = None
     copies: int|None = None
     trim: float = 0
 

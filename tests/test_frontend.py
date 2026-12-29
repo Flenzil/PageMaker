@@ -65,12 +65,17 @@ class TestFrontend(unittest.TestCase):
             'two_sided': 1,
             'sheets': 1,
             'until_new_page': 7,
-            'fronts': [
-                {'id': 'red', 'name': 'Red', 'copies': 1, 'has_back': True},
-                {'id': 'green', 'name': 'Green', 'copies': 1, 'has_back': False},
-            ],
         })
         self.assertEqual([page['name'] for page in response['pages']], ['1', '1 back'])
+
+    def test_deck_sides(self):
+        self.assertEqual(self.post('/deck-sides').json['sides'], [
+            {'side': 'front', 'id': 'red', 'name': 'Red', 'slots': ['0'], 'replaces': 'Blue'},
+            {'side': 'back', 'id': 'blue', 'name': 'Blue', 'slots': ['0'], 'replaces': 'Red'},
+            {'side': 'front', 'id': 'green', 'name': 'Green', 'slots': ['1'], 'replaces': None},
+        ])
+        self.assertEqual(self.post('/deck-sides', deck=None).status_code, 400)
+        self.assertEqual(self.post('/deck-sides', deck='not xml').status_code, 400)
 
     def test_options_are_used(self):
         def first_card(**options):
@@ -126,7 +131,6 @@ class TestFrontend(unittest.TestCase):
 
         response = self.post('/preview', custom_images=images).json
         self.assertEqual(response['deck']['cards'], 6)
-        self.assertEqual(len(response['deck']['fronts']), 2)
 
         cards = [[card['id'] for card in page['cards']] for page in response['pages']]
         self.assertEqual(cards[0].count(f"custom:{front['name']}"), 4)
@@ -146,6 +150,8 @@ class TestFrontend(unittest.TestCase):
         for images in (
             'junk', '1', '["a.png"]', '[{}]', '[{"file_name": "../a.png"}]', '[{"file_name": "a.png", "copies": 0}]',
             '[{"file_name": "a.png", "copies": 1000000}]', '[{"file_name": "a.png", "trim": -1}]',
+            '[{"file_name": "a.png", "back_of": "red", "front_of": "blue"}]', '[{"file_name": "a.png", "slots": "0"}]',
+            '[{"file_name": "a.png", "back_of": "red", "slots": ["1"]}]', '[{"file_name": "a.png", "front_of": "red"}]',
             '[{"file_name": "a.png", "back_of": "missing"}]', '[{"file_name": "a.png", "back_of": "red", "copies": 2}]',
         ):
             with self.subTest(images=images):

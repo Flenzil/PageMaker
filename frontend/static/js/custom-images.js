@@ -10,14 +10,14 @@ const MAX_COPIES = Number(template.content.querySelector(".custom-image-copies i
 // name:       what the server calls it
 // label:      its original file name
 // url:        to show it with
-// backOf:     id of a card in the deck or name of another custom image to pair it with, or null if it is a new card
+// pairedWith: key of the side that is on its other side, see getSides, or null if it is a new card
 // copies:     as a new card
 // pairCopies: how many copies of the card that it is paired with, or null for all of them
 // trim:       how much to cut off around the card, in mm
 // bitmap:     smaller version to draw the preview with
 // row:        shows it in the list
 let images = [];
-let deckCards = [];
+let deckSides = [];
 let adding = 0;
 
 // The custom image that belongs to the id of a card in the preview, if any
@@ -25,49 +25,71 @@ export function findCustomImage(id) {
   return images.find(({ name }) => id === `custom:${name}`);
 }
 
-// Everything that image could be paired with
-function getCards(image) {
-  const customCards = images
-    .filter((other) => other !== image && other.backOf === null)
-    .map(({ name, label, copies }) => ({ id: name, name: label, copies, has_back: false }));
-  return [...deckCards, ...customCards];
+// Everything that image could be paired with, of which it replaces the other side.
+// key:      stays the same if the deck is changed
+// card:     what both sides of a card have in common, as each copy can only be used for one of them
+// replaces: name of the other side, or null if there is none
+function getSides(image) {
+  const customSides = images
+    .filter((other) => other !== image && other.pairedWith === null)
+    .map(({ name, label, copies }) => ({
+      key: name,
+      card: name,
+      side: "front",
+      id: name,
+      name: label,
+      copies,
+      slots: null,
+      replaces: null,
+    }));
+  return [...deckSides, ...customSides];
 }
 
-// How many copies of card aren't paired with other images
-function copiesLeft(image, card) {
-  return images
-    .filter((other) => other !== image && other.backOf === card.id)
-    .reduce((left, other) => left - (other.pairCopies ?? card.copies), card.copies);
+function getPairedSide(image) {
+  return getSides(image).find(({ key }) => key === image.pairedWith);
 }
 
-function possibleCards(image) {
-  return getCards(image).filter((card) => copiesLeft(image, card) > 0);
+// Other images that use copies of the same card
+function getSharing(image, { card }) {
+  return images.filter((other) => other !== image && getPairedSide(other)?.card === card);
+}
+
+function countCopies(sharing, { copies }) {
+  return sharing.reduce((sum, { pairCopies }) => sum + (pairCopies ?? copies), 0);
+}
+
+// How many copies aren't paired with other images
+function copiesLeft(image, side) {
+  return side.copies - countCopies(getSharing(image, side), side);
+}
+
+function possibleSides(image) {
+  return getSides(image).filter((side) => copiesLeft(image, side) > 0);
 }
 
 // The number of copies of image, and the most that it could have
 function getCopies(image) {
-  if (image.backOf === null) {
+  if (image.pairedWith === null) {
     return { copies: image.copies, max: MAX_COPIES };
   }
-  const card = getCards(image).find(({ id }) => id === image.backOf);
-  const max = copiesLeft(image, card);
+  const max = copiesLeft(image, getPairedSide(image));
   return { copies: image.pairCopies ?? max, max };
 }
 
 function setCopies(image, copies) {
-  if (image.backOf === null) {
+  if (image.pairedWith === null) {
     image.copies = copies;
   } else {
     // All stays all when the card gets more copies, unless other images have some of them
-    const isShared = images.some((other) => other !== image && other.backOf === image.backOf);
+    const isShared = getSharing(image, getPairedSide(image)).length > 0;
     image.pairCopies = copies === getCopies(image).max && !isShared ? null : copies;
   }
 }
 
-function pairWith(image, id) {
-  image.backOf = id;
+function pairWith(image, key) {
+  image.pairedWith = key;
   image.pairCopies = null;
-  if (id !== null) {
+  if (key !== null) {
     setCopies(image, getCopies(image).max);
   }
 }
@@ -76,14 +98,14 @@ function pairWith(image, id) {
 function removeInvalidChoices() {
   let changed = false;
   // Such as when a different deck is chosen, or the other card is removed, paired itself or has less copies
-  for (const image of images.filter(({ backOf }) => backOf !== null)) {
-    const card = getCards(image).find(({ id }) => id === image.backOf);
-    // Those before it have already been checked, and go first
-    const before = images
-      .slice(0, images.indexOf(image))
-      .filter(({ backOf }) => backOf === image.backOf)
-      .reduce((sum, other) => sum + (other.pairCopies ?? card?.copies), 0);
-    const left = card ? card.copies - before : 0;
+  for (const image of images.filter(({ pairedWith }) => pairedWith !== null)) {
+    const side = getPairedSide(image);
+    let left = 0;
+    if (side) {
+      // Those before it have already been checked, and go first
+      const isBefore = (other) => images.indexOf(other) < images.indexOf(image);
+      left = side.copies - countCopies(getSharing(image, side).filter(isBefore), side);
+    }
 
     if (left <= 0) {
       pairWith(image, null);
@@ -163,9 +185,9 @@ function createRow(image) {
   for (const radio of use.querySelectorAll("input")) {
     radio.name = `use-${image.name}`;
     radio.addEventListener("change", () => {
-      const cards = possibleCards(image);
-      const suggestion = cards.find(({ has_back: hasBack }) => !hasBack) ?? cards[0];
-      pairWith(image, radio.value === "pair" ? suggestion.id : null);
+      const sides = possibleSides(image);
+      const suggestion = sides.find(({ replaces }) => replaces === null) ?? sides[0];
+      pairWith(image, radio.value === "pair" ? suggestion.key : null);
       update();
     });
   }
@@ -188,24 +210,31 @@ function createRow(image) {
   return row;
 }
 
-function describeCard({ name, copies, has_back: hasBack }) {
-  return `${name}${copies > 1 ? ` ×${copies}` : ""}${hasBack ? " (replaces its back)" : ""}`;
+function describeSide({ side, id, name, copies, replaces }) {
+  let description = copies > 1 ? `${name} ×${copies}` : name;
+  if (replaces !== null) {
+    description += ` (replaces its ${side === "front" ? "back" : "front"}`;
+    // Such as a token that has different tokens on its back
+    const isAmbiguous = deckSides.filter((other) => other.side === side && other.id === id).length > 1;
+    description += isAmbiguous ? `, ${replaces})` : ")";
+  }
+  return description;
 }
 
 // Show everything that can be changed by other images as well
 function updateRow(image) {
   const { row } = image;
-  const isPaired = image.backOf !== null;
-  const cards = possibleCards(image);
+  const isPaired = image.pairedWith !== null;
+  const sides = possibleSides(image);
 
   const pairButton = row.querySelector("[value=pair]");
   pairButton.checked = isPaired;
-  pairButton.disabled = cards.length === 0;
+  pairButton.disabled = sides.length === 0;
   row.querySelector("[value=new]").checked = !isPaired;
 
   const card = row.querySelector(".custom-image-card");
-  card.replaceChildren(...cards.map((option) => new Option(describeCard(option), option.id)));
-  card.value = image.backOf ?? "";
+  card.replaceChildren(...sides.map((side) => new Option(describeSide(side), side.key)));
+  card.value = image.pairedWith ?? "";
   card.hidden = !isPaired;
   // There isn't always enough space for all of it
   card.dataset.tooltip = card.selectedOptions[0]?.text ?? "";
@@ -238,16 +267,29 @@ function draw() {
   dropDetails.hidden = images.length > 0 || adding > 0;
 }
 
-// Use the changes
-function notify() {
+// Send the images as they are now from the next request on
+function saveImages() {
   setCustomImages(
-    images.map(({ name, backOf, copies, pairCopies, trim }) => ({
-      file_name: name,
-      back_of: backOf,
-      copies: backOf === null ? copies : pairCopies,
-      trim,
-    })),
+    images.map((image) => {
+      const { name, copies, pairCopies, trim } = image;
+      const paired = getPairedSide(image);
+      if (!paired) {
+        return { file_name: name, copies, trim };
+      }
+      const { side, id, slots } = paired;
+      return {
+        file_name: name,
+        [side === "front" ? "back_of" : "front_of"]: id,
+        slots,
+        copies: pairCopies,
+        trim,
+      };
+    }),
   );
+}
+
+function notify() {
+  saveImages();
   document.dispatchEvent(new Event("custom-images-changed"));
 }
 
@@ -257,17 +299,17 @@ function update() {
   notify();
 }
 
-export function setDeckCards(cards) {
-  if (JSON.stringify(cards) === JSON.stringify(deckCards)) {
-    return;
-  }
-
-  deckCards = cards;
-  const changed = removeInvalidChoices();
+// Doesn't update the preview
+export function setDeckSides(sides) {
+  deckSides = sides.map((side) => ({
+    ...side,
+    key: JSON.stringify([side.side, side.id, side.replaces]),
+    card: JSON.stringify(side.slots),
+    copies: side.slots.length,
+  }));
+  removeInvalidChoices();
   draw();
-  if (changed) {
-    notify();
-  }
+  saveImages();
 }
 
 export async function addImages(files) {
@@ -282,7 +324,7 @@ export async function addImages(files) {
       const { name, trim } = await request("/custom-images", { method: "POST", body: data });
       const bitmap = await createImageBitmap(file, { resizeHeight: 1000, resizeQuality: "high" });
       const url = URL.createObjectURL(file);
-      const image = { name, label: file.name, url, bitmap, backOf: null, copies: 1, pairCopies: null, trim };
+      const image = { name, label: file.name, url, bitmap, pairedWith: null, copies: 1, pairCopies: null, trim };
       image.row = createRow(image);
       images.push(image);
     } catch (error) {

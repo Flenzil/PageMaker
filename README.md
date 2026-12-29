@@ -123,7 +123,7 @@ except PageMakerException as e:
 - `Options` has the same options and defaults as the command line.
 - `pages` lists the saved files in printing order.
 - Use a different output folder for each call that can happen at the same time. Downloaded images are shared in `data/images`.
-- To add custom images, pass `custom_image_dir` and `custom_images`, a list of `CustomImage` from `src/card.py`. Each is a new card or the back of another. Set `copies` to how many there should be, or to how many copies of the other card get this back. Set `trim` to how many mm of artwork there are around the card, such as 3.175 for the usual 1/8" of bleed.
+- To add custom images, pass `custom_image_dir` and `custom_images`, a list of `CustomImage` from `src/card.py`. Each is a new card, or replaces the back (`back_of`) or front (`front_of`) of another. Set `copies` to how many there should be, or to how many copies of the other card to change. Set `trim` to how many mm of artwork there are around the card, such as 3.175 for the usual 1/8" of bleed.
 
 ## Installation
 Git:

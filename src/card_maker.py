@@ -45,7 +45,7 @@ def create_custom_card(image: CustomImage, slots: list[str], image_dir: Path) ->
 
 
 def create_custom_cards(
-    images: Iterable[CustomImage], cards: list[Card], image_dir: Path
+    images: Iterable[CustomImage], cards: list[Card], card_backs: list[Card], image_dir: Path
 ) -> tuple[list[Card], list[Card]]:
     '''
     Create cards from the user's own images.
@@ -53,39 +53,66 @@ def create_custom_cards(
     Args:
         images (Iterable[CustomImage]): Images to use, and how
         cards (list[Card]): Front sides of the cards that are already in the project
+        card_backs (list[Card]): Back sides of those cards
         image_dir (Path): Folder containing the images
 
     Returns:
-        (list[Card]): Extra front sides
+        (list[Card]): Extra front sides. Those that share slots with an existing one replace it
         (list[Card]): Extra back sides, which share slots with their front side
     '''
     images = list(images)
-    # Those that don't have a custom back yet
-    slots_by_front = {card.id: list(card.slots) for card in cards}
+    front_slots = {card.id: card.slots for card in cards}
+    # Backs without a front aren't on any page
+    slots_with_front = {slot for card in cards for slot in card.slots}
+    back_slots = {back.id: [slot for slot in back.slots if slot in slots_with_front] for back in card_backs}
     fronts = []
     backs = []
 
     for number, image in enumerate(images):
-        if image.back_of is None:
+        if image.back_of is None and image.front_of is None:
             slots = [f'custom:{number}:{copy}' for copy in range(image.copies or 1)]
-            slots_by_front[image.file_name] = list(slots)
+            front_slots[image.file_name] = slots
             fronts.append(create_custom_card(image, slots, image_dir))
+
+    # Each copy of a card can only be used once, whichever side is replaced
+    used_slots = set()
 
     # Those that use all copies that are left have to be last
     for image in sorted(images, key=lambda image: image.copies is None):
         if image.back_of is not None:
-            if image.back_of not in slots_by_front:
-                raise InvalidProjectException(f'There is no card to use {image.file_name} as the back of.')
+            slots, sides = front_slots.get(image.back_of), backs
+        elif image.front_of is not None:
+            slots, sides = back_slots.get(image.front_of), fronts
+        else:
+            continue
 
-            slots = slots_by_front[image.back_of]
-            copies = len(slots) if image.copies is None else image.copies
-            if not 1 <= copies <= len(slots):
-                raise InvalidProjectException(f'There are not enough copies of the card to use {image.file_name} for.')
+        if slots is None:
+            raise InvalidProjectException(f'There is no card to pair {image.file_name} with.')
 
-            backs.append(create_custom_card(image, slots[:copies], image_dir))
-            slots_by_front[image.back_of] = slots[copies:]
+        slots = [
+            slot for slot in slots
+            if slot not in used_slots and (image.slots is None or slot in image.slots)
+        ]
+        copies = len(slots) if image.copies is None else image.copies
+        if not 1 <= copies <= len(slots):
+            raise InvalidProjectException(f'There are not enough copies of the card to pair {image.file_name} with.')
+
+        sides.append(create_custom_card(image, slots[:copies], image_dir))
+        used_slots.update(slots[:copies])
 
     return fronts, backs
+
+
+def remove_slots(cards: list[Card], slots: set[str]) -> list[Card]:
+    '''Remove the copies of cards that are in any of the slots, and cards that have none left.'''
+    remaining = []
+    for card in cards:
+        kept = [slot for slot in card.slots if slot not in slots]
+        if len(kept) == len(card.slots):
+            remaining.append(card)
+        elif kept:
+            remaining.append(replace(card, slots=kept, copies=len(kept)))
+    return remaining
 
 
 def get_cards_info_from_xml(xml_file) -> tuple[list[Card], list[Card], Card]:

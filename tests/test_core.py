@@ -64,6 +64,19 @@ class TestBuildPages(unittest.TestCase):
         self.assertGreater(g, 200)
         self.assertLess(b, 50)
 
+    def test_custom_front_keeps_back(self):
+        self.save_image(self.custom_dir / 'front.png', 'yellow')
+        # Not needed, as its only copy is replaced
+        (self.image_path / 'red (red).png').unlink()
+        pages = self.build(custom_images=[CustomImage('front.png', front_of='blue')], custom_image_dir=self.custom_dir)
+
+        # The back is on the other side of the page
+        for path, x, colour in ((pages[0], 0.5, (255, 255, 0)), (pages[1], 2.5, (0, 0, 255))):
+            with Image.open(path) as page:
+                pixel = page.getpixel((int(page.width * x / 3), page.height // 6))
+            for actual, expected in zip(pixel, colour):
+                self.assertAlmostEqual(actual, expected, delta=50)
+
     def test_progress(self):
         progress = []
         self.build(on_progress=lambda *args: progress.append(args))

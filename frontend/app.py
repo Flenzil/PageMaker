@@ -9,6 +9,7 @@ import src.params as params
 from frontend.custom_images import CustomImages
 from frontend.jobs import Jobs
 from src.card import Card, CustomImage
+from src.card_maker import combine_front_and_backs
 from src.core import Project, add_custom_images, read_project
 from src.exceptions import InvalidOptionsException, InvalidProjectException, PageMakerException
 from src.options import Options
@@ -57,6 +58,12 @@ def get_custom_images_from_form() -> list[CustomImage]:
         valid = all(
             isinstance(image.file_name, str)
             and isinstance(image.back_of, str|None)
+            and isinstance(image.front_of, str|None)
+            and (image.back_of is None or image.front_of is None)
+            and (
+                image.slots is None
+                or isinstance(image.slots, list) and all(isinstance(slot, str) for slot in image.slots)
+            )
             and (image.copies is None or type(image.copies) is int and 1 <= image.copies <= MAX_COPIES)
             and type(image.trim) in (int, float) and 0 <= image.trim <= MAX_TRIM
             for image in images
@@ -108,6 +115,31 @@ def index():
     )
 
 
+@app.post('/deck-sides')
+def deck_sides():
+    '''
+    The sides of the cards in a deck, which custom images can be paired with. The other side is replaced.
+    Copies of a card with different backs are separate cards.
+    '''
+    deck = request.files.get('deck')
+    if deck is None:
+        raise InvalidProjectException('Choose a deck first.')
+
+    project = read_project(deck)
+    sides = []
+    for card in combine_front_and_backs(project.fronts, project.backs):
+        for side, kept, replaced in (('front', card.front, card.back), ('back', card.back, card.front)):
+            if kept is not None:
+                sides.append({
+                    'side': side,
+                    'id': kept.id,
+                    'name': kept.name,
+                    'slots': card.slots,
+                    'replaces': None if replaced is None else replaced.name,
+                })
+    return jsonify(sides=sides)
+
+
 @app.post('/preview')
 def preview():
     options = get_options_from_form()
@@ -117,7 +149,6 @@ def preview():
         return jsonify(pages=describe_pages(example_project(), options)[:1], deck=None)
 
     pages = describe_pages(project, options)
-    slots_with_back = {slot for back in project.backs if not back.is_custom for slot in back.slots}
     sheets = [page for page in pages if not page['name'].endswith('back')]
     backs = [page for page in pages if page['name'].endswith('back')]
     return jsonify(pages=pages, deck={
@@ -126,13 +157,6 @@ def preview():
         'two_sided': sum(len(page['cards']) for page in backs),
         'sheets': len(sheets),
         'until_new_page': sum(page['spaces'] for page in sheets),
-        # Those that custom images can be paired with
-        'fronts': [{
-            'id': card.id,
-            'name': card.name,
-            'copies': card.copies,
-            'has_back': not slots_with_back.isdisjoint(card.slots),
-        } for card in project.fronts if not card.is_custom],
     })
 
 

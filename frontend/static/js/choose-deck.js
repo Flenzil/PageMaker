@@ -1,16 +1,27 @@
-import { setDeck, showError } from "./api.js";
-import { addImages } from "./custom-images.js";
+import { sendForm, setDeck, showError } from "./api.js";
+import { addImages, setDeckSides } from "./custom-images.js";
 import { showFirstPage, updatePreview } from "./preview-page.js";
 
 const input = document.getElementById("deck-input");
 
+let latestDeck = 0;
+
 async function chooseDeck(file) {
+  const number = ++latestDeck;
   // Keep a copy, since browsers refuse to send a file that has changed since it was chosen
   setDeck(new Blob([await file.arrayBuffer()], { type: "text/xml" }));
   document.getElementById("deck-name").textContent = file.name;
   document.getElementById("deck-details").textContent = "";
   document.getElementById("deck-summary").hidden = true;
   document.getElementById("deck-drop").classList.add("chosen");
+
+  // Before the preview, as images can be paired with cards that aren't in this deck. If it can't be read
+  // then the preview shows why.
+  const { sides } = await sendForm("/deck-sides").catch(() => ({ sides: [] }));
+  if (number !== latestDeck) {
+    return;
+  }
+  setDeckSides(sides);
 
   showFirstPage();
   await updatePreview();
