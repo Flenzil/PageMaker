@@ -203,6 +203,9 @@ def download_pages(id: str):
 if __name__ == "__main__":
     from livereload import Server
 
+    # Otherwise changed templates are only used after starting again
+    app.config['TEMPLATES_AUTO_RELOAD'] = True
+
     server = Server(app.wsgi_app)
     server.watch('frontend/templates/')
     server.watch('frontend/static/')
