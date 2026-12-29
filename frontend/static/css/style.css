@@ -775,16 +775,6 @@ input[type="range"]::-moz-range-thumb {
     display: none;
   }
 
-  /* Keeps the space of the row that is only there for a pdf, so that the rows of both panels line up */
-  .panel:has(#collate-back-pages-option[hidden])::after {
-    content: "";
-    flex: 1 1 30px;
-  }
-
-  #controls:not(.has-images) .panel:has(#collate-back-pages-option[hidden])::after {
-    flex-basis: 40px;
-  }
-
   #controls:not(.has-images) #input-form {
     flex: 1000 1 auto;
     max-height: min(48vh, 460px);

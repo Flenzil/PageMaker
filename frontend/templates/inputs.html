@@ -17,6 +17,8 @@
       </select>
     </div>
 
+    {{ splittable_amount('spacing', 'Spacing', 2, 0.05, defaults.spacing, 'mm', 'Space between cards.') }}
+
     {{ choice('save-as-pdf', 'Save as', {'': 'Images', 'true': 'Images + PDF'}, 'true' if defaults.save_as_pdf else '',
               'A PDF has all of the pages in one file. Only possible for A4.') }}
 
@@ -24,7 +26,7 @@
               'true' if defaults.collate_back_pages else '',
               'Alternating puts each back page right after its front, for printing on both sides.') }}
 
-    <div class="option">
+    <div class="option next-to-splittable">
       {{ amount('brightness-adjust', 'Brightness', 2, 0.05, defaults.brightness_adjust, '×',
                 'Above 1 is brighter, for printers that print too dark.') }}
     </div>
@@ -43,8 +45,6 @@
       {{ amount('crop-mark-size', 'Crop marks', 2, 0.05, defaults.crop_mark_size, 'mm',
                 'Size of the marks on the corners of cards with bleed, which show where to cut.') }}
     </div>
-
-    {{ splittable_amount('spacing', 'Spacing', 2, 0.05, defaults.spacing, 'mm', 'Space between cards.') }}
 
     {{ choice('use-generic-card-backs', 'One-sided cards get', {'': 'No back', 'true': 'A generic back'},
               'true' if defaults.use_generic_card_backs else '',
