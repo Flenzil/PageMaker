@@ -34,6 +34,7 @@ const scope = document.getElementById("card-editor-scope");
 const scopeAll = document.getElementById("card-editor-all");
 const replaceButton = document.getElementById("card-editor-replace");
 const addBackButton = document.getElementById("card-editor-add-back");
+const unpairButton = document.getElementById("card-editor-unpair");
 const removeBackButton = document.getElementById("card-editor-remove-back");
 const removeButton = document.getElementById("card-editor-remove");
 const picker = document.getElementById("card-picker");
@@ -119,6 +120,7 @@ function draw() {
 
   replaceButton.textContent = hasBack || clickedSide === "back" ? "Replace this side" : "Replace image";
   addBackButton.hidden = hasBack || clickedSide === "back";
+  unpairButton.hidden = !hasBack;
   // The user's own image would be left without a card
   removeBackButton.textContent = clickedSide === "back" ? "Remove this back" : "Remove its back";
   removeBackButton.hidden = !hasBack || card.custom === "front";
@@ -233,6 +235,46 @@ removeButton.addEventListener("click", () => {
     if (card.image) {
       takeOff(card.image, slots);
     }
+  });
+});
+
+// Make both sides of the chosen copies the front of their own card
+unpairButton.addEventListener("click", async () => {
+  const card = getClicked();
+  const slots = getChosenSlots(card);
+  const { image } = card;
+  dialog.close();
+
+  let ownCard = image;
+  if (image && slots.length < image.slots.length) {
+    // The other copies keep the image
+    try {
+      ownCard = await createImage(image.file, image.trim);
+    } catch (error) {
+      showError(error.message);
+      return;
+    }
+    // The deck can be changed while the image is being sent
+    if (!slots.every((other) => getCard(other) && findImageInSlot(other) === image)) {
+      return;
+    }
+  }
+
+  edit(() => {
+    if (image) {
+      if (ownCard !== image) {
+        takeOff(image, slots);
+      }
+      makeNewCard(ownCard, slots.length);
+      if (card.custom === "front") {
+        setPicture(slots, "front", card.back);
+      }
+    } else {
+      const added = addCopies(slot, slots.length);
+      setPicture(added, "front", card.back);
+      setPicture(added, "back", null);
+    }
+    setPicture(slots, "back", null);
   });
 });
 
