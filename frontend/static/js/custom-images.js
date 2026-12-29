@@ -15,6 +15,7 @@ const MAX_COPIES = Number(template.content.querySelector(".custom-image-copies i
 // pairedWith: key of the side that is on its other side, see getSides, or null if it is a new card
 // copies:     as a new card
 // pairCopies: how many copies of the card that it is paired with, or null for all of them
+// slots:      those of the copies in the deck that it is on, or null if it isn't on a card of the deck
 // trim:       how much to cut off around the card, in mm
 // bitmap:     smaller version to draw the preview with
 // row:        shows it in the list
@@ -93,6 +94,7 @@ function setCopies(image, copies) {
 function pairWith(image, key) {
   image.pairedWith = key;
   image.pairCopies = null;
+  image.slots = null;
   if (key !== null) {
     setCopies(image, getCopies(image).max);
   }
@@ -206,7 +208,8 @@ function createRow(image) {
   const removeButton = row.querySelector(".custom-image-remove");
   removeButton.setAttribute("aria-label", `Remove ${image.label}`);
   removeButton.addEventListener("click", () => {
-    removeImage(image);
+    images = images.filter((other) => other !== image);
+    URL.revokeObjectURL(image.url);
     update();
   });
 
@@ -270,21 +273,53 @@ function draw() {
   dropDetails.hidden = images.length > 0 || adding > 0;
 }
 
+// Decide which copies in the deck each image is on. They stay the same as much as possible, as they are
+// what the user sees and clicks on.
+function assignSlots() {
+  const users = new Map(images.map((image) => [image, getPairedSide(image)]));
+  for (const [image, side] of users) {
+    if (!side?.slots) {
+      image.slots = null;
+    }
+  }
+
+  for (const { card, slots } of deckSides.filter(({ side }) => side === "front")) {
+    const free = new Set(slots);
+    const sharing = images.filter((image) => users.get(image)?.card === card);
+    const take = (image, candidates) => {
+      const wanted = (image.pairCopies ?? slots.length) - image.slots.length;
+      const taken = candidates.filter((slot) => free.has(slot)).slice(0, wanted);
+      taken.forEach((slot) => free.delete(slot));
+      image.slots.push(...taken);
+    };
+
+    for (const image of sharing) {
+      const previous = image.slots ?? [];
+      image.slots = [];
+      take(image, previous);
+    }
+    for (const image of sharing) {
+      take(image, [...free]);
+    }
+  }
+}
+
 // Send the images as they are now from the next request on
 function saveImages() {
+  assignSlots();
   setCustomImages(
     images.map((image) => {
-      const { name, copies, pairCopies, trim } = image;
+      const { name, copies, pairCopies, slots, trim } = image;
       const paired = getPairedSide(image);
       if (!paired) {
         return { file_name: name, copies, trim };
       }
-      const { side, id, slots } = paired;
+      const { side, id } = paired;
       return {
         file_name: name,
         [side === "front" ? "back_of" : "front_of"]: id,
         slots,
-        copies: pairCopies,
+        copies: slots?.length ?? pairCopies,
         trim,
       };
     }),
@@ -293,13 +328,14 @@ function saveImages() {
   if (!isRestoring) {
     save(
       "images",
-      images.map(({ file, name, trim, copies, pairedWith, pairCopies }) => ({
+      images.map(({ file, name, trim, copies, pairedWith, pairCopies, slots }) => ({
         file,
         name,
         trim,
         copies,
         pairedWith,
         pairCopies,
+        slots,
       })),
     );
   }
@@ -316,94 +352,153 @@ function update() {
   notify();
 }
 
-// Doesn't update the preview
-export function setDeckSides(sides) {
+// The side of the deck that an image is behind: front or back
+export function getKeptSide({ pairedWith }) {
+  return JSON.parse(pairedWith)[0];
+}
+
+// Doesn't update the preview. If it is still the same deck, then images stay on the same slots.
+export function setDeckSides(sides, isSameDeck) {
   deckSides = sides.map((side) => ({
     ...side,
     key: JSON.stringify([side.side, side.id, side.replaces]),
     card: JSON.stringify(side.slots),
     copies: side.slots.length,
   }));
+
+  for (const image of images.filter(({ slots }) => slots !== null)) {
+    if (isSameDeck) {
+      const kept = getKeptSide(image);
+      const side = deckSides.find((other) => other.side === kept && other.slots.includes(image.slots[0]));
+      image.pairedWith = side?.key ?? null;
+    } else {
+      image.slots = null;
+    }
+  }
+
   removeInvalidChoices();
   draw();
   saveImages();
 }
 
-// Doesn't update anything, as the deck is changed as well
-export function removeImage(image) {
-  if (images.includes(image)) {
+// For a different deck, where slots are other cards
+export function forgetSlots() {
+  for (const image of images) {
+    image.slots = null;
+  }
+}
+
+export function getImages() {
+  return images;
+}
+
+// The image that is on the copy in a slot of the deck, if any
+export function findImageInSlot(slot) {
+  return images.find(({ slots }) => slots?.includes(slot));
+}
+
+// The functions below are for changes to the deck, after which setDeckSides has to be called
+
+// Take an image off of some copies. It is removed if there are no others.
+export function takeOff(image, removed) {
+  image.slots = image.slots.filter((slot) => !removed.includes(slot));
+  image.pairCopies = image.slots.length;
+  if (image.slots.length === 0) {
     images = images.filter((other) => other !== image);
-    URL.revokeObjectURL(image.url);
   }
 }
 
-// How images are paired now, which changes to the deck can affect
-export function getPairs() {
-  return images.map((image) => ({ image, pairedWith: image.pairedWith, pairCopies: image.pairCopies }));
+// Put an image on copies in the deck, behind their front or back
+export function putOn(image, slots, kept) {
+  image.pairedWith = JSON.stringify([kept]);
+  image.pairCopies = slots.length;
+  image.slots = [...slots];
+  include(image);
 }
 
-export function restorePairs(pairs) {
-  for (const { image, pairedWith, pairCopies } of pairs) {
-    Object.assign(image, { pairedWith, pairCopies });
+export function makeNewCard(image, copies) {
+  Object.assign(image, { pairedWith: null, pairCopies: null, slots: null, copies });
+  include(image);
+}
+
+export function putBehind(image, front) {
+  Object.assign(image, { pairedWith: front.name, pairCopies: null, slots: null });
+  include(image);
+}
+
+function include(image) {
+  if (!images.includes(image)) {
+    images = [...images, image];
   }
 }
 
-// The sides of the card in the deck that is in a slot
-export function getCardSides(slot) {
-  return deckSides.filter(({ slots }) => slots.includes(slot));
+// What changes to the deck can affect
+export function getUses() {
+  return new Map(
+    images.map((image) => {
+      const { pairedWith, pairCopies, slots, copies } = image;
+      return [image, { pairedWith, pairCopies, slots, copies }];
+    }),
+  );
 }
 
-// How many copies of a card in the deck aren't paired with an image
-export function copiesLeftOf(side) {
-  return copiesLeft(null, side);
+// Undo what happened between two results of getUses, but keep other changes that have been made since
+export function restoreUses(before, after) {
+  const removed = [...before.keys()].filter((image) => !after.has(image));
+  images = [...images.filter((image) => before.has(image) || !after.has(image)), ...removed];
+
+  for (const [image, use] of before) {
+    if (JSON.stringify(use) !== JSON.stringify(after.get(image))) {
+      Object.assign(image, use);
+    }
+  }
 }
 
 // Show where to change it
-export function showImage({ row }) {
+export function showImage({ row }, focus) {
   row.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  row.querySelector(".custom-image-copies input").focus({ preventScroll: true });
+  if (focus) {
+    row.querySelector(".custom-image-copies input").focus({ preventScroll: true });
+  }
   row.classList.remove("found");
   // Restarts the animation
   void row.offsetWidth;
   row.classList.add("found");
 }
 
-// beforePairing is called with the image once it can be used
-export function pairNewImage(file, key, beforePairing) {
-  return addImages([file], (image) => {
-    // Not there if the deck has been changed since
-    if (possibleSides(image).some((side) => side.key === key)) {
-      beforePairing(image);
-      pairWith(image, key);
-    }
-  });
+// Send an image to the server, without using it yet
+export async function createImage(file, knownTrim) {
+  const data = new FormData();
+  data.append("image", file);
+  const { name, trim } = await request("/custom-images", { method: "POST", body: data });
+  const image = {
+    file,
+    name,
+    label: file.name,
+    url: URL.createObjectURL(file),
+    bitmap: await createImageBitmap(file, { resizeHeight: 1000, resizeQuality: "high" }),
+    trim: knownTrim ?? trim,
+    copies: 1,
+    pairedWith: null,
+    pairCopies: null,
+    slots: null,
+  };
+  image.row = createRow(image);
+  return image;
 }
 
-// removeReplaced is called with the image once it can be used
-export function replaceWithNewImage(file, copies, removeReplaced) {
-  return addImages([file], (image) => {
-    image.copies = copies;
-    removeReplaced(image);
-  });
-}
-
-// prepare is called with each image, before it is shown, and finish once all of them have been added
-export async function addImages(files, prepare = () => {}, finish = () => {}) {
+// finish is called with the images once all of them have been added, before they are shown
+export async function addImages(files, finish = () => {}) {
   const errors = [];
+  const added = [];
   adding += files.length;
   draw();
 
   for (const file of files) {
     try {
-      const data = new FormData();
-      data.append("image", file);
-      const { name, trim } = await request("/custom-images", { method: "POST", body: data });
-      const bitmap = await createImageBitmap(file, { resizeHeight: 1000, resizeQuality: "high" });
-      const url = URL.createObjectURL(file);
-      const image = { file, name, label: file.name, url, bitmap, trim, pairedWith: null, copies: 1, pairCopies: null };
-      image.row = createRow(image);
-      images.push(image);
-      prepare(image);
+      const image = await createImage(file);
+      images = [...images, image];
+      added.push(image);
     } catch (error) {
       errors.push(error.message);
     }
@@ -411,7 +506,7 @@ export async function addImages(files, prepare = () => {}, finish = () => {}) {
     draw();
   }
 
-  finish();
+  finish(added);
   update();
   if (errors.length > 0) {
     // After the preview, which hides the previous error once it has updated
@@ -421,24 +516,23 @@ export async function addImages(files, prepare = () => {}, finish = () => {}) {
 
 // Add the images that were saved before the page was refreshed
 export async function restoreImages(saved = []) {
-  const newNames = new Map();
-  const restored = [];
-
   if (saved.length > 0) {
     await addImages(
       saved.map(({ file }) => file),
-      (image) => {
-        const before = saved.find(({ file }) => file === image.file);
-        newNames.set(before.name, image.name);
-        restored.push({ image, before });
-        showTrim(image.row.querySelector(".custom-image-edges select"), before.trim);
-        Object.assign(image, { trim: before.trim, copies: before.copies });
-      },
-      () => {
-        for (const { image, before } of restored) {
-          // The key of another image is its name, which the server chooses again
-          const pairedWith = newNames.get(before.pairedWith) ?? before.pairedWith;
-          Object.assign(image, { pairedWith, pairCopies: before.pairCopies });
+      (added) => {
+        const before = new Map();
+        // The same picture can be used by several images
+        const unused = [...saved];
+        for (const image of added) {
+          const index = unused.findIndex(({ file }) => file === image.file);
+          before.set(image, unused.splice(index, 1)[0]);
+        }
+
+        // The key of another image is its name, which the server chooses again
+        const newNames = new Map([...before].map(([image, { name }]) => [name, image.name]));
+        for (const [image, { trim, copies, pairedWith, pairCopies, slots = null }] of before) {
+          Object.assign(image, { trim, copies, pairCopies, slots, pairedWith: newNames.get(pairedWith) ?? pairedWith });
+          showTrim(image.row.querySelector(".custom-image-edges select"), trim);
         }
       },
     );

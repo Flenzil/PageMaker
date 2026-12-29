@@ -926,7 +926,7 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
 /* Changing a card of the deck */
 #card-editor {
   position: fixed;
-  width: 240px;
+  width: max-content;
   margin: 0;
   padding: 12px;
   border: var(--border);
@@ -940,16 +940,78 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
   background: none;
 }
 
-#card-editor form {
+#card-editor > :not([hidden], #tooltip) {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-#card-editor-title {
+#card-editor-main {
+  width: 230px;
+}
+
+#card-editor h2 {
   margin: 0;
   font-size: 18px;
   overflow-wrap: anywhere;
+}
+
+/* All pictures to choose from */
+#card-picker {
+  width: min(400px, 85vw);
+}
+
+#card-picker-search {
+  width: 100%;
+  padding: 3px 8px;
+  border: 2px solid black;
+  border-radius: 6px;
+  background-color: var(--field-colour);
+  color: var(--font-colour);
+  box-shadow: 2px 2px 0 black;
+}
+
+#card-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 8px;
+  /* Stays the same size while searching */
+  height: min(380px, 50vh);
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: start;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.card-picker-tile {
+  position: relative;
+  aspect-ratio: 1 / 1.397;
+  padding: 4px;
+  overflow: hidden;
+  border: 2px solid black;
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background-color: var(--button-colour);
+  color: var(--font-colour);
+}
+
+#card-picker-upload {
+  border: var(--border);
+  font-size: 14px;
+}
+
+.card-picker-tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-picker-tile:is(:hover, :focus-visible) {
+  outline: 4px solid var(--accent-color);
 }
 
 #card-editor-note {

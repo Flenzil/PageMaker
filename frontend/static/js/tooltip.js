@@ -15,6 +15,8 @@ function show() {
   if (!current.isConnected) {
     return;
   }
+  // Only what is in a dialog is shown above it
+  (current.closest("dialog") ?? document.body).append(tooltip);
   tooltip.textContent = current.dataset.tooltip;
   tooltip.hidden = false;
 

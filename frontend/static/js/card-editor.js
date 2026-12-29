@@ -1,45 +1,98 @@
-import { copiesLeftOf, findCustomImage, getCardSides, pairNewImage, replaceWithNewImage, showImage } from "./custom-images.js";
-import { getCardSlots, isOnlyCard, rememberImage, setCardCopies } from "./deck.js";
+import { showError } from "./api.js";
+import {
+  createImage,
+  findCustomImage,
+  findImageInSlot,
+  getImages,
+  getKeptSide,
+  makeNewCard,
+  putBehind,
+  putOn,
+  showImage,
+  takeOff,
+} from "./custom-images.js";
+import { addCopies, countCards, edit, getCard, getName, getPictures, removeCopies, setPicture } from "./deck.js";
 
 const GAP = 10; // px
 
 const dialog = document.getElementById("card-editor");
+const main = document.getElementById("card-editor-main");
 const title = document.getElementById("card-editor-title");
 const copies = document.getElementById("card-editor-copies");
 const steps = dialog.querySelectorAll(".stepper button");
+const scope = document.getElementById("card-editor-scope");
+const scopeAll = document.getElementById("card-editor-all");
 const replaceButton = document.getElementById("card-editor-replace");
 const addBackButton = document.getElementById("card-editor-add-back");
+const removeBackButton = document.getElementById("card-editor-remove-back");
 const removeButton = document.getElementById("card-editor-remove");
-const note = document.getElementById("card-editor-note");
+const picker = document.getElementById("card-picker");
+const pickerTitle = document.getElementById("card-picker-title");
+const pickerSearch = document.getElementById("card-picker-search");
+const pickerList = document.getElementById("card-picker-list");
+const uploadTile = document.getElementById("card-picker-upload");
 const imageInput = document.getElementById("card-editor-image");
 const preview = document.getElementById("preview");
 
-// The card that was clicked on
+// The copy that was clicked on, and which side of it
 let slot = null;
-let isBack = false;
+let clickedSide = "front";
+let clickedArea = null;
 // Changing the number of copies a few times is undone in one go
 let key = null;
-let useImage = null;
+// Which side to choose a picture for
+let pickingSide = "front";
 
-function getSides() {
-  const sides = getCardSides(slot);
-  return { front: sides.find(({ side }) => side === "front"), back: sides.find(({ side }) => side === "back") };
+// The card that was clicked on, and all copies that are the same on both sides:
+// slots:  of those copies, with the one that was clicked on first
+// front:  id of its picture in the deck, which can be hidden by image
+// back:   the same, or null
+// image:  the user's own image on one of its sides, if any
+// custom: which side that is
+function getClicked() {
+  const card = getCard(slot);
+  if (!card) {
+    return null;
+  }
+  const image = findImageInSlot(slot);
+  const same = image ? image.slots : card.slots.filter((other) => !findImageInSlot(other));
+  return {
+    ...card,
+    slots: [slot, ...same.filter((other) => other !== slot)],
+    image,
+    custom: image ? (getKeptSide(image) === "front" ? "back" : "front") : null,
+  };
+}
+
+// What to change, as chosen by the user
+function getChosenSlots({ slots }) {
+  return scopeAll.checked ? slots : [slot];
 }
 
 function markCards() {
-  const slots = dialog.open ? (getCardSlots(slot) ?? []) : [];
+  const slots = (dialog.open && getClicked()?.slots) || [];
   for (const card of preview.children) {
     card.classList.toggle("editing", slots.includes(card.dataset.slot));
   }
 }
 
-function draw() {
-  const { front, back } = getSides();
-  const count = getCardSlots(slot).length;
-  const left = copiesLeftOf(front);
-  const isOnly = isOnlyCard(slot);
+function describe(card, side) {
+  if (card.custom === side) {
+    return card.image.label;
+  }
+  return card[side] === null ? `Back of ${describe(card, "front")}` : getName(card[side]);
+}
 
-  title.textContent = isBack ? (back?.name ?? `Back of ${front.name}`) : front.name;
+function draw() {
+  const card = getClicked();
+  if (!card) {
+    dialog.close();
+    return;
+  }
+
+  const count = card.slots.length;
+  const hasBack = card.back !== null || card.custom === "back";
+  title.textContent = describe(card, clickedSide);
   if (copies.valueAsNumber !== count) {
     copies.value = count;
   }
@@ -48,29 +101,20 @@ function draw() {
     button.disabled = next < 1 || next > Number(copies.max);
   }
 
-  const replacesCard = !isBack && !back;
-  replaceButton.textContent = back || isBack ? "Replace this side" : "Replace image";
-  replaceButton.disabled = left === 0 || (replacesCard && isOnly && left === count);
-  addBackButton.hidden = !replacesCard;
-  addBackButton.disabled = left === 0;
-  removeButton.disabled = isOnly;
+  scope.hidden = count === 1;
+  document.getElementById("card-editor-all-text").textContent = `All ${count}`;
 
-  const notes = [];
-  if (left === 0) {
-    notes.push("Paired with your own image. Change that in the list of images.");
-  } else if (left < count) {
-    notes.push(`${count - left} of ${count} are paired with your own images, and won't be replaced.`);
-  }
-  if (isOnly) {
-    notes.push("The only card in the deck can't be removed.");
-  }
-  note.textContent = notes.join(" ");
-  note.hidden = notes.length === 0;
+  replaceButton.textContent = hasBack || clickedSide === "back" ? "Replace this side" : "Replace image";
+  addBackButton.hidden = hasBack || clickedSide === "back";
+  // The user's own image would be left without a card
+  removeBackButton.hidden = !hasBack || card.custom === "front";
+  removeButton.disabled = getChosenSlots(card).length === countCards();
+  document.getElementById("card-editor-note").hidden = !removeButton.disabled;
 }
 
 // Next to the card, on the side with the most space
-function placeNextTo(card) {
-  const target = card.getBoundingClientRect();
+function place() {
+  const target = clickedArea;
   const { width, height } = dialog.getBoundingClientRect();
   const { clientWidth, clientHeight } = document.documentElement;
   let left = target.left > clientWidth - target.right ? target.left - width - GAP : target.right + GAP;
@@ -85,37 +129,63 @@ function placeNextTo(card) {
   dialog.style.top = `${Math.max(GAP, Math.min(top, clientHeight - height - GAP))}px`;
 }
 
+function showPicker(isPicking) {
+  main.hidden = isPicking;
+  picker.hidden = !isPicking;
+}
+
 preview.addEventListener("click", ({ target }) => {
-  const card = target.closest("button.preview-card");
-  if (!card) {
+  const clicked = target.closest("button.preview-card");
+  if (!clicked) {
     return;
   }
 
-  const image = findCustomImage(card.dataset.id);
-  if (image) {
-    showImage(image);
-    return;
-  }
-
-  slot = card.dataset.slot;
-  isBack = card.dataset.side === "back";
+  slot = clicked.dataset.slot;
+  clickedSide = clicked.dataset.side;
+  clickedArea = clicked.getBoundingClientRect();
   key = Symbol("copies");
-  // Not there if the deck has been changed since, and can't be read
-  if (getCardSlots(slot) && getCardSides(slot).length > 0) {
+
+  const image = findCustomImage(clicked.dataset.id);
+  const card = getClicked();
+  if (image) {
+    // Everything about cards that aren't in the deck is in the list of images
+    showImage(card?.image ?? image, !card);
+  }
+  if (card) {
+    scopeAll.checked = true;
+    showPicker(false);
     draw();
     dialog.showModal();
-    placeNextTo(card);
+    place();
     markCards();
   }
 });
 
 function setCopies(count) {
-  setCardCopies(slot, count, { key });
+  const { slots, image } = getClicked();
+  if (count === slots.length) {
+    return;
+  }
+
+  edit(() => {
+    if (count > slots.length) {
+      const added = addCopies(slot, count - slots.length);
+      if (image) {
+        putOn(image, [...slots, ...added], getKeptSide(image));
+      }
+    } else {
+      const removed = slots.slice(count);
+      removeCopies(removed);
+      if (image) {
+        takeOff(image, removed);
+      }
+    }
+  }, key);
   draw();
 }
 
 for (const button of steps) {
-  button.addEventListener("click", () => setCopies(getCardSlots(slot).length + Number(button.dataset.step)));
+  button.addEventListener("click", () => setCopies(getClicked().slots.length + Number(button.dataset.step)));
 }
 copies.addEventListener("input", () => {
   // Keep the last number that was valid while typing
@@ -124,46 +194,157 @@ copies.addEventListener("input", () => {
   }
 });
 copies.addEventListener("change", () => {
-  copies.value = getCardSlots(slot).length;
+  copies.value = getClicked().slots.length;
 });
+scope.addEventListener("change", draw);
 
 removeButton.addEventListener("click", () => {
+  const card = getClicked();
+  const slots = getChosenSlots(card);
   dialog.close();
-  setCardCopies(slot, 0);
+  edit(() => {
+    removeCopies(slots);
+    if (card.image) {
+      takeOff(card.image, slots);
+    }
+  });
 });
 
-function chooseImage(use) {
-  useImage = use;
-  imageInput.click();
-}
+removeBackButton.addEventListener("click", () => {
+  const card = getClicked();
+  const slots = getChosenSlots(card);
+  dialog.close();
+  edit(() => {
+    // Also what was hidden by an image
+    setPicture(slots, "back", null);
+    if (card.image) {
+      takeOff(card.image, slots);
+    }
+  });
+});
 
-replaceButton.addEventListener("click", () => {
-  const { front, back } = getSides();
-  // The image is on the other side of what is kept
-  const kept = isBack ? front : back;
-  if (kept) {
-    chooseImage((file) => pairNewImage(file, kept.key, rememberImage));
+// Put a picture on one side of the chosen copies: { id } of one in the deck, or { file, trim } of an image
+async function putPicture(side, { id, file, trim }) {
+  const card = getClicked();
+  const slots = getChosenSlots(card);
+  const { image } = card;
+  dialog.close();
+
+  const isOnOtherSide = image !== undefined && card.custom !== side;
+  let newImage = null;
+  // Each image is on one kind of card, so it has to be split if only some of its copies change
+  let otherImage = isOnOtherSide ? image : null;
+  try {
+    newImage = file ? await createImage(file, trim) : null;
+    if (isOnOtherSide && slots.length < image.slots.length) {
+      otherImage = await createImage(image.file, image.trim);
+    }
+  } catch (error) {
+    showError(error.message);
     return;
   }
 
-  const replaced = slot;
-  chooseImage((file) =>
-    replaceWithNewImage(file, copiesLeftOf(front), (image) => {
-      setCardCopies(replaced, getCardSlots(replaced).length - image.copies, { image });
-    }),
+  // The deck can be changed while the image is being sent
+  if (!slots.every((other) => getCard(other) && findImageInSlot(other) === image)) {
+    return;
+  }
+
+  const keeps = side === "front" ? "back" : "front";
+  const leavesDeck = newImage !== null && (otherImage !== null || (side === "front" && card.back === null));
+  if (leavesDeck && slots.length === countCards()) {
+    showError("At least one card of the deck has to stay. Add your image as a new card instead.");
+    return;
+  }
+
+  edit(() => {
+    if (image && otherImage !== image) {
+      takeOff(image, slots);
+    }
+    if (otherImage && otherImage !== image) {
+      putOn(otherImage, slots, side);
+    }
+
+    if (newImage === null) {
+      setPicture(slots, side, id);
+    } else if (!leavesDeck) {
+      putOn(newImage, slots, keeps);
+    } else {
+      // Nothing of the card in the deck is left
+      removeCopies(slots);
+      const [front, back] = side === "front" ? [newImage, otherImage] : [otherImage, newImage];
+      makeNewCard(front, slots.length);
+      if (back) {
+        putBehind(back, front);
+      }
+    }
+  });
+}
+
+function createTile(name, url, picture) {
+  const tile = document.createElement("button");
+  tile.type = "button";
+  tile.className = "card-picker-tile";
+  tile.dataset.tooltip = name;
+  tile.setAttribute("aria-label", name);
+
+  const label = document.createElement("span");
+  label.textContent = name;
+  const img = document.createElement("img");
+  img.alt = "";
+  img.loading = "lazy";
+  img.referrerPolicy = "no-referrer";
+  img.src = url;
+  img.addEventListener("error", () => img.remove());
+
+  tile.append(label, img);
+  tile.addEventListener("click", () => putPicture(pickingSide, picture));
+  return tile;
+}
+
+function pick(side) {
+  pickingSide = side;
+  pickerTitle.textContent = side === "back" ? "Choose a back" : "Choose a front";
+  pickerSearch.value = "";
+
+  // Images that share a file are the same picture
+  const ownImages = [...new Map(getImages().map((image) => [image.file, image])).values()];
+  pickerList.replaceChildren(
+    uploadTile,
+    ...ownImages.map(({ label, url, file, trim }) => createTile(label, url, { file, trim })),
+    ...getPictures().map((id) =>
+      createTile(getName(id), `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w200`, { id }),
+    ),
   );
+  showPicker(true);
+  place();
+  pickerSearch.focus();
+}
+
+replaceButton.addEventListener("click", () => pick(clickedSide));
+addBackButton.addEventListener("click", () => pick("back"));
+document.getElementById("card-picker-cancel").addEventListener("click", () => {
+  showPicker(false);
+  place();
 });
 
-addBackButton.addEventListener("click", () => {
-  const { front } = getSides();
-  chooseImage((file) => pairNewImage(file, front.key, rememberImage));
+pickerSearch.addEventListener("input", () => {
+  const search = pickerSearch.value.trim().toLowerCase();
+  for (const tile of pickerList.querySelectorAll("[data-tooltip]")) {
+    tile.hidden = !tile.dataset.tooltip.toLowerCase().includes(search);
+  }
+});
+pickerSearch.addEventListener("keydown", (event) => {
+  // Would close the dialog
+  if (event.key === "Enter") {
+    event.preventDefault();
+  }
 });
 
+uploadTile.addEventListener("click", () => imageInput.click());
 imageInput.addEventListener("change", () => {
   const [file] = imageInput.files;
-  dialog.close();
   if (file) {
-    useImage(file);
+    putPicture(pickingSide, { file });
   }
   // So that the same image can be chosen again
   imageInput.value = "";

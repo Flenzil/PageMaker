@@ -1,5 +1,5 @@
 import { sendForm, setDeck } from "./api.js";
-import { getPairs, removeImage, restoreImages, restorePairs, setDeckSides } from "./custom-images.js";
+import { forgetSlots, getUses, restoreImages, restoreUses, setDeckSides } from "./custom-images.js";
 import { showFirstPage, updatePreview } from "./preview-page.js";
 import { load, save } from "./storage.js";
 
@@ -12,7 +12,9 @@ const MAX_UNDO = 100;
 let deck = null;
 let name = "";
 let latest = 0;
-// What to go back to, see remember
+// Of each picture in the deck, by its id
+const names = new Map();
+// What to go back to, see edit
 let history = [];
 // Whether it is different from the file that was chosen
 let isChanged = false;
@@ -42,121 +44,203 @@ function findElement(side, slot) {
   return getElements(side).find((element) => getSlots(element).includes(slot));
 }
 
-// All copies of the card in a slot that have the same back, or null if there is none
-export function getCardSlots(slot) {
-  const front = findElement("fronts", slot);
-  if (!front) {
-    return null;
-  }
-  const back = findElement("backs", slot);
-  return getSlots(front).filter((other) => findElement("backs", other) === back);
+function getId(element) {
+  return element?.querySelector("id")?.textContent ?? null;
 }
 
-// A deck can't be empty
-export function isOnlyCard(slot) {
-  const total = getElements("fronts").reduce((sum, element) => sum + getSlots(element).length, 0);
-  return getCardSlots(slot)?.length === total;
+// Every card in the deck. Copies with different backs are different cards. The same as deck_sides in
+// frontend/app.py, which knows the names.
+function getCards() {
+  const backs = new Map(getElements("backs").flatMap((back) => getSlots(back).map((slot) => [slot, getId(back)])));
+  const cards = new Map();
+  for (const element of getElements("fronts")) {
+    for (const slot of getSlots(element)) {
+      const front = getId(element);
+      const back = backs.get(slot) ?? null;
+      const key = `${front} ${back}`;
+      if (!cards.has(key)) {
+        cards.set(key, { front, back, slots: [] });
+      }
+      cards.get(key).slots.push(slot);
+    }
+  }
+  return [...cards.values()];
 }
 
-// Use the deck as it is now
-async function applyDeck(text) {
-  const number = ++latest;
-  // A copy, since browsers refuse to send a file that has changed since it was chosen
-  setDeck(new Blob([text], { type: "text/xml" }));
-  deckName.textContent = name;
-  document.getElementById("deck-drop").classList.add("chosen");
-  showButtons();
-  if (deck !== null) {
-    save("deck", { name, text, isChanged });
-  }
+// The card in a slot: slots of all its copies, and the ids of its front and back. Undefined if there is none.
+export function getCard(slot) {
+  return getCards().find(({ slots }) => slots.includes(slot));
+}
 
-  // Before the preview, as images can be paired with cards that aren't in the deck any more. If it can't
-  // be read then the preview shows why.
-  const { sides } = await sendForm("/deck-sides").catch(() => ({ sides: [] }));
-  if (number === latest) {
-    setDeckSides(sides);
-    await updatePreview();
-  }
+export function getName(id) {
+  return names.get(id) ?? "Unknown card";
+}
+
+// Ids of all pictures in the deck
+export function getPictures() {
+  return [...new Set([...getElements("fronts"), ...getElements("backs")].map(getId))];
+}
+
+export function countCards() {
+  return getElements("fronts").flatMap(getSlots).length;
+}
+
+function getSides() {
+  return getCards().flatMap(({ front, back, slots }) => {
+    const sides = [{ side: "front", id: front, name: getName(front), slots, replaces: back && getName(back) }];
+    if (back !== null) {
+      sides.push({ side: "back", id: back, name: getName(back), slots, replaces: getName(front) });
+    }
+    return sides;
+  });
 }
 
 function serialise() {
   return new XMLSerializer().serializeToString(deck);
 }
 
-// Remember how it is now, to be able to go back to it. Changes with the same key are undone together.
-function remember(key) {
-  if (deck === null || (key !== null && history.at(-1)?.key === key)) {
-    return;
+// Send the deck as it is now from the next request on
+function useDeck(text) {
+  // A copy, since browsers refuse to send a file that has changed since it was chosen
+  setDeck(new Blob([text], { type: "text/xml" }));
+  deckName.textContent = name;
+  document.getElementById("deck-drop").classList.add("chosen");
+  undoButton.hidden = history.length === 0;
+  saveButton.hidden = !isChanged || deck === null;
+  if (deck !== null) {
+    save("deck", { name, text, isChanged });
   }
-  history.push({ key, name, isChanged, text: serialise(), pairs: getPairs(), addedImage: null });
+}
+
+// Remember how it is now, to be able to go back to it
+function remember(key) {
+  history.push({ key, name, isChanged, text: serialise(), before: getUses(), after: null });
   history = history.slice(-MAX_UNDO);
 }
 
-// Lets undo remove an image that is about to be paired with a card
-export function rememberImage(image) {
-  remember(null);
-  history.at(-1).addedImage = image;
-  showButtons();
-}
+// Use a deck that isn't one that was changed here
+async function loadDeck(text) {
+  const number = ++latest;
+  useDeck(text);
 
-function showButtons() {
-  undoButton.hidden = history.length === 0;
-  saveButton.hidden = !isChanged || deck === null;
+  // Before the preview, as images can be paired with cards that aren't in this deck. If it can't be read
+  // then the preview shows why.
+  const { sides } = await sendForm("/deck-sides").catch(() => ({ sides: [] }));
+  if (number !== latest) {
+    return;
+  }
+  for (const side of sides) {
+    names.set(side.id, side.name);
+  }
+  setDeckSides(sides, false);
 }
 
 export async function openDeck(file) {
   const text = await file.text();
-  remember(null);
+  const hadDeck = deck !== null;
+  if (hadDeck) {
+    remember(null);
+  }
+  const entry = hadDeck ? history.at(-1) : null;
   deck = parse(text);
   name = file.name;
   isChanged = false;
   showFirstPage();
-  await applyDeck(text);
+  if (entry) {
+    entry.after = entry.before;
+    entry.isOtherDeck = true;
+  }
+  await loadDeck(text);
+  if (entry) {
+    entry.after = getUses();
+  }
+  await updatePreview();
 }
 
-// Change the number of copies of the card in a slot, or remove it with 0. The first copies stay in the
-// same slot. An image that takes its place is removed again by undo.
-export function setCardCopies(slot, copies, { key = null, image = null } = {}) {
-  const slots = getCardSlots(slot);
-  if (slots === null || slots.length === copies) {
-    return;
+// Change the deck, and the images on it, with the functions below and those in custom-images.js. Changes
+// with the same key are undone together.
+export function edit(change, key = null) {
+  if (key === null || history.at(-1)?.key !== key) {
+    remember(key);
   }
-  remember(key);
-  history.at(-1).addedImage = image;
+  change();
   isChanged = true;
-
-  if (copies < slots.length) {
-    const removed = new Set(slots.slice(copies));
-    for (const element of [...getElements("fronts"), ...getElements("backs")]) {
-      setSlots(element, getSlots(element).filter((other) => !removed.has(other)));
-    }
-  } else {
-    const all = [...getElements("fronts"), ...getElements("backs")].flatMap(getSlots).map(Number);
-    const first = all.reduce((highest, number) => Math.max(highest, number || 0), 0) + 1;
-    const added = Array.from({ length: copies - slots.length }, (_, i) => String(first + i));
-    for (const element of [findElement("fronts", slot), findElement("backs", slot)]) {
-      if (element) {
-        setSlots(element, [...getSlots(element), ...added]);
-      }
-    }
-  }
 
   const quantity = deck.querySelector("order > details > quantity");
   if (quantity) {
-    quantity.textContent = getElements("fronts").flatMap(getSlots).length;
+    quantity.textContent = countCards();
   }
-  return applyDeck(serialise());
+  latest += 1;
+  useDeck(serialise());
+  setDeckSides(getSides(), true);
+  history.at(-1).after = getUses();
+  updatePreview();
 }
 
-undoButton.addEventListener("click", async () => {
-  const { text, pairs, addedImage, ...previous } = history.pop();
+function takeOut(side, slots) {
+  for (const element of getElements(side)) {
+    setSlots(
+      element,
+      getSlots(element).filter((slot) => !slots.includes(slot)),
+    );
+  }
+}
+
+export function removeCopies(slots) {
+  takeOut("fronts", slots);
+  takeOut("backs", slots);
+}
+
+// Add copies of the card in a slot. Returns their slots.
+export function addCopies(slot, count) {
+  const used = [...getElements("fronts"), ...getElements("backs")].flatMap(getSlots).map(Number);
+  const first = used.reduce((highest, number) => Math.max(highest, number || 0), 0) + 1;
+  const added = Array.from({ length: count }, (_, i) => String(first + i));
+  for (const element of [findElement("fronts", slot), findElement("backs", slot)]) {
+    if (element) {
+      setSlots(element, [...getSlots(element), ...added]);
+    }
+  }
+  return added;
+}
+
+// Use a picture that is in the deck as the front or back of copies, or null for no back
+export function setPicture(slots, side, id) {
+  const sides = `${side}s`;
+  // It could be removed from where it was
+  const picture = [...getElements("fronts"), ...getElements("backs")].find((other) => getId(other) === id);
+  const copy = picture?.cloneNode(true);
+  takeOut(sides, slots);
+  if (id === null) {
+    return;
+  }
+
+  let element = getElements(sides).find((other) => getId(other) === id);
+  if (!element) {
+    element = copy;
+    element.querySelector("slots").textContent = "";
+    let parent = deck.querySelector(`order > ${sides}`);
+    if (!parent) {
+      parent = deck.createElement(sides);
+      deck.querySelector("order > fronts").after(parent);
+    }
+    parent.append(element);
+  }
+  setSlots(element, [...getSlots(element), ...slots]);
+}
+
+undoButton.addEventListener("click", () => {
+  const { text, before, after, isOtherDeck, ...previous } = history.pop();
   deck = parse(text);
   ({ name, isChanged } = previous);
-  if (addedImage) {
-    removeImage(addedImage);
+  latest += 1;
+  useDeck(text);
+  if (isOtherDeck) {
+    forgetSlots();
   }
-  restorePairs(pairs);
-  await applyDeck(text);
+  restoreUses(before, after);
+  setDeckSides(getSides(), true);
+  updatePreview();
 });
 
 saveButton.addEventListener("click", () => {
@@ -175,7 +259,8 @@ async function restore() {
   if (savedDeck && latest === 0) {
     ({ name, isChanged } = savedDeck);
     deck = parse(savedDeck.text);
-    await applyDeck(savedDeck.text);
+    await loadDeck(savedDeck.text);
+    await updatePreview();
   }
   await restoreImages(savedImages);
 }
