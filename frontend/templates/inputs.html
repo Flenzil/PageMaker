@@ -33,9 +33,9 @@
   <fieldset class="panel">
     <legend>Cards</legend>
 
-    {{ choice('use-bleed', 'Bleed for', {'': 'Two-sided', 'always': 'All', 'never': 'None'},
+    {{ choice('use-bleed', 'Add bleed to', {'': 'Two-sided cards', 'always': 'All cards', 'never': 'None'},
               'always' if defaults.always_use_bleed else 'never' if defaults.never_use_bleed else '',
-              'Bleed is extra artwork around a card, which hides small mistakes when cutting. It matters most for two-sided cards, as the two sides never line up perfectly.') }}
+              'Bleed is extra artwork around a card, which hides small mistakes when cutting. It matters most for two-sided cards, as the two sides never line up perfectly.', long=True) }}
 
     {{ splittable_amount('bleed', 'Bleed', 5, 0.025, defaults.bleed, 'mm', 'How much extra artwork there is around each card.') }}
 
@@ -46,8 +46,8 @@
 
     {{ splittable_amount('spacing', 'Spacing', 2, 0.05, defaults.spacing, 'mm', 'Space between cards.') }}
 
-    {{ choice('use-generic-card-backs', 'One-sided', {'': 'Leave blank', 'true': 'Add a back'},
+    {{ choice('use-generic-card-backs', 'One-sided cards get', {'': 'No back', 'true': 'A generic back'},
               'true' if defaults.use_generic_card_backs else '',
-              'What to print behind cards that only have a front. Add a back uses the card back chosen in MPCFill.') }}
+              'What to print behind cards that only have a front. The generic back is the card back chosen in MPCFill.', long=True) }}
   </fieldset>
 </form>

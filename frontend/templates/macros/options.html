@@ -6,9 +6,10 @@
 {% endmacro %}
 
 
-{# One of a few choices. choices maps the value that is sent to its text #}
-{% macro choice(name, label, choices, default, hover) %}
-  <div class="option" id="{{ name }}-option">
+{# One of a few choices. choices maps the value that is sent to its text. long is for when they need a line of
+   their own #}
+{% macro choice(name, label, choices, default, hover, long=False) %}
+  <div class="option {{ 'long' if long }}" id="{{ name }}-option">
     {{ option_label(label, hover, id=name ~ '-label') }}
     <div class="segments" role="radiogroup" aria-labelledby="{{ name }}-label">
       {% for value, text in choices.items() %}

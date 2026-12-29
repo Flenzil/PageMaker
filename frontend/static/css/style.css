@@ -456,6 +456,38 @@ input[type="range"]::-moz-range-thumb {
   color: var(--accent-color);
 }
 
+.option.long {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+}
+
+.long .option-label {
+  width: auto;
+}
+
+.long .segments {
+  flex: none;
+}
+
+/* Wide enough for a single line after all, when the options are below each other */
+@container (min-width: 500px) and (max-width: 713px) {
+  .option.long {
+    flex-direction: row;
+    align-items: center;
+    gap: 1ch;
+  }
+
+  .long .option-label {
+    width: 20ch;
+  }
+
+  .long .segments {
+    flex: 1;
+  }
+}
+
 .unit {
   width: 2ch;
   text-transform: none !important;
