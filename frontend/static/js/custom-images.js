@@ -540,14 +540,22 @@ export function showImage({ row }) {
 }
 
 // Send an image to the server, without using it yet
-export async function createImage(file, knownTrim) {
+export async function createImage(original, knownTrim) {
+  // A copy, since browsers refuse to read a file that has changed since it was chosen. It is needed again
+  // when only some copies of a card are changed, as those become another image.
+  const { name: label, type, lastModified } = original;
+  const contents = await original.arrayBuffer().catch(() => {
+    throw new Error(`Unable to read ${label}. Add it again.`);
+  });
+  const file = new File([contents], label, { type, lastModified });
+
   const data = new FormData();
   data.append("image", file);
   const { name, trim } = await request("/custom-images", { method: "POST", body: data });
   const image = {
     file,
     name,
-    label: file.name,
+    label,
     url: URL.createObjectURL(file),
     bitmap: await createImageBitmap(file, { resizeHeight: 1000, resizeQuality: "high" }),
     trim: knownTrim ?? trim,
@@ -597,7 +605,7 @@ export async function restoreImages(saved = []) {
         // The same picture can be used by several images
         const unused = [...saved];
         for (const image of added) {
-          const index = unused.findIndex(({ file }) => file === image.file);
+          const index = unused.findIndex((other) => getPictureKey(other) === getPictureKey(image));
           before.set(image, unused.splice(index, 1)[0]);
         }
 
