@@ -430,7 +430,26 @@ input[type="range"]::-moz-range-thumb {
   gap: 1ch;
 }
 
+/* X and Y share a background, and a bracket to the button that split them */
+.splittable:has(> .chip :checked) {
+  background-color: var(--button-colour);
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px var(--button-colour);
+}
+
+.splittable:has(> .chip :checked) > div::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: -1ch;
+  width: 0.5ch;
+  border: 2px solid var(--font-colour);
+  border-left: none;
+}
+
 .splittable > div {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
