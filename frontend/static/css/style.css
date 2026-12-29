@@ -308,7 +308,7 @@ input[type="range"]::-moz-range-thumb {
 .segments label {
   position: relative;
   flex: 1;
-  padding: 1px 8px;
+  padding: 1px 6px;
   text-align: center;
   white-space: nowrap;
   background-color: var(--button-colour);
@@ -355,7 +355,7 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: none;
 }
 
-:is(.chunky-button, .stepper button, select, input):focus-visible,
+:is(.chunky-button, .stepper button, .reset, select, input):focus-visible,
 :is(.segments label, .chip):has(:focus-visible),
 #deck-drop:focus-within, #image-drop:focus-within {
   outline: 3px solid var(--font-colour);
@@ -415,8 +415,45 @@ input[type="range"]::-moz-range-thumb {
 .option-label {
   position: relative;
   flex-shrink: 0;
-  width: 11ch;
+  width: 10ch;
   cursor: help;
+}
+
+.resettable {
+  position: relative;
+}
+
+.resettable input[type="number"] {
+  width: 8.5ch;
+  padding-right: 20px;
+}
+
+/* An arrow that goes around, inside of the number */
+.reset {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.6'%3E%3Cpath d='M3.6 5.2A5.6 5.6 0 1 1 2.5 9.5'/%3E%3Cpath d='M3 .8v5h5'/%3E%3C/svg%3E");
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 0 4px 4px 0;
+  background: none;
+  color: var(--font-colour);
+}
+
+.reset::before {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 13px;
+  margin: auto;
+  background-color: currentcolor;
+  mask: var(--arrow) center / contain no-repeat;
+}
+
+.reset:hover {
+  background-color: black;
+  color: var(--accent-color);
 }
 
 .unit {
@@ -637,6 +674,21 @@ input[type="range"]::-moz-range-thumb {
 
 #controls:not(.has-images) #deck-drop {
   flex: 1;
+}
+
+/* Small phones */
+@container (max-width: 370px) {
+  #input-form {
+    font-size: 12px;
+  }
+
+  .segments label {
+    padding-inline: 4px;
+  }
+
+  #input-form .resettable input {
+    width: 10ch;
+  }
 }
 
 /* When the options are next to each other. If they aren't, there is no space left for this. */

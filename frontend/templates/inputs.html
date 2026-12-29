@@ -20,9 +20,9 @@
     {{ choice('save-as-pdf', 'Save as', {'': 'Images', 'true': 'Images + PDF'}, 'true' if defaults.save_as_pdf else '',
               'A PDF has all of the pages in one file. Only possible for A4.') }}
 
-    {{ choice('collate-back-pages', 'PDF order', {'': 'Backs last', 'true': 'Front, back'},
+    {{ choice('collate-back-pages', 'PDF order', {'': 'Backs last', 'true': 'Alternating'},
               'true' if defaults.collate_back_pages else '',
-              'Front, back puts each back page right after its front, for printing on both sides.') }}
+              'Alternating puts each back page right after its front, for printing on both sides.') }}
 
     <div class="option">
       {{ amount('brightness-adjust', 'Brightness', 2, 0.05, defaults.brightness_adjust, '×',
@@ -33,9 +33,9 @@
   <fieldset class="panel">
     <legend>Cards</legend>
 
-    {{ choice('use-bleed', 'Bleed on', {'': 'With backs', 'always': 'All', 'never': 'None'},
+    {{ choice('use-bleed', 'Bleed for', {'': 'Two-sided', 'always': 'All', 'never': 'None'},
               'always' if defaults.always_use_bleed else 'never' if defaults.never_use_bleed else '',
-              'Bleed is extra artwork around a card, which hides small mistakes when cutting. It matters most for cards with a back, as the two sides never line up perfectly.') }}
+              'Bleed is extra artwork around a card, which hides small mistakes when cutting. It matters most for two-sided cards, as the two sides never line up perfectly.') }}
 
     {{ splittable_amount('bleed', 'Bleed', 5, 0.025, defaults.bleed, 'mm', 'How much extra artwork there is around each card.') }}
 
@@ -46,8 +46,8 @@
 
     {{ splittable_amount('spacing', 'Spacing', 2, 0.05, defaults.spacing, 'mm', 'Space between cards.') }}
 
-    {{ choice('use-generic-card-backs', 'No back', {'': 'Leave blank', 'true': 'Card back'},
+    {{ choice('use-generic-card-backs', 'One-sided', {'': 'Leave blank', 'true': 'Add a back'},
               'true' if defaults.use_generic_card_backs else '',
-              'What to print behind cards that only have a front. Card back uses the one chosen in MPCFill.') }}
+              'What to print behind cards that only have a front. Add a back uses the card back chosen in MPCFill.') }}
   </fieldset>
 </form>

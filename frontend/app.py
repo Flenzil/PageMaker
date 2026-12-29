@@ -122,7 +122,7 @@ def preview():
     return jsonify(pages=pages, deck={
         'cards': sum(card.copies for card in project.fronts),
         'unique': len(project.fronts),
-        'with_backs': sum(len(page['cards']) for page in backs),
+        'two_sided': sum(len(page['cards']) for page in backs),
         'sheets': len(sheets),
         'until_new_page': sum(page['spaces'] for page in sheets),
         'fronts': [{'id': card.id, 'name': card.name} for card in project.fronts if not card.is_custom],

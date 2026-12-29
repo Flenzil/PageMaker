@@ -62,7 +62,7 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual(response['deck'], {
             'cards': 2,
             'unique': 2,
-            'with_backs': 1,
+            'two_sided': 1,
             'sheets': 1,
             'until_new_page': 7,
             'fronts': [{'id': 'red', 'name': 'Red'}, {'id': 'green', 'name': 'Green'}],

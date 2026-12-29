@@ -5,11 +5,17 @@ export function fillSlider(slider) {
   slider.style.setProperty("--fill", `${(100 * (slider.value - slider.min)) / (slider.max - slider.min)}%`);
 }
 
+// Only shown if there is something to reset
+function updateReset(number) {
+  number.nextElementSibling.hidden = Number(number.value || NaN) === Number(number.defaultValue);
+}
+
 function setNumber(number, value) {
   number.value = value;
   const slider = form.querySelector(`[data-number="${number.id}"]`);
   slider.value = value;
   fillSlider(slider);
+  updateReset(number);
 }
 
 for (const slider of form.querySelectorAll("[data-number]")) {
@@ -20,6 +26,13 @@ for (const slider of form.querySelectorAll("[data-number]")) {
       slider.value = number.value;
       fillSlider(slider);
     }
+    updateReset(number);
+  });
+  number.nextElementSibling.addEventListener("click", () => {
+    setNumber(number, number.defaultValue);
+    // The same as if it was typed, to update the preview
+    number.dispatchEvent(new Event("input", { bubbles: true }));
+    number.focus();
   });
   fillSlider(slider);
 }

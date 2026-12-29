@@ -128,7 +128,7 @@ function updateBrightness() {
 const COUNTS = {
   cards: ["card", "cards"],
   unique: ["unique", "unique"],
-  with_backs: ["with a back", "with backs"],
+  two_sided: ["two-sided", "two-sided"],
   sheets: ["page", "pages"],
   until_new_page: ["until new page", "until new page"],
 };
