@@ -60,7 +60,8 @@ There is also a web page, with a preview of the pages. Click on a card in it to 
 python3 -m frontend.app
 ```
 
-Then open http://127.0.0.1:5000 and drop your `cards.xml` onto it, along with any images of your own. The preview gets small versions of the
+Then open http://127.0.0.1:5000 and drop your `cards.xml` onto it, along with any images of your own. Or start
+without an xml: "Add cards" searches the images of MPCFill, and "Save deck" saves the result as an xml. The preview gets small versions of the
 card images straight from Google Drive.
 
 ### Docker

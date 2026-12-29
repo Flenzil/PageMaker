@@ -961,8 +961,9 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
   width: min(400px, 85vw);
 }
 
-#card-picker-search {
-  width: 100%;
+.search-form input {
+  flex: 1;
+  min-width: 0;
   padding: 3px 8px;
   border: 2px solid black;
   border-radius: 6px;
@@ -971,7 +972,77 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
   box-shadow: 2px 2px 0 black;
 }
 
-#card-picker-list {
+.search-form {
+  display: flex;
+  gap: 10px;
+}
+
+.search-status {
+  margin: 0;
+  font-size: 14px;
+}
+
+.search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+#add-cards {
+  width: min(900px, 94vw);
+  height: 88vh;
+  padding: 15px;
+  border: var(--border);
+  box-shadow: var(--panel-shadow);
+  background-color: var(--panel-colour);
+  color: var(--font-colour);
+}
+
+#add-cards[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#add-cards::backdrop {
+  background-color: rgb(0 0 0 / 60%);
+}
+
+#add-cards h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+#add-cards-list.picture-list {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 40%), 1fr));
+  gap: 14px 12px;
+}
+
+/* How many of it are in the deck */
+#add-cards .card-picker-tile[data-copies] {
+  outline: 4px solid var(--accent-color);
+}
+
+.card-picker-tile[data-copies]::after {
+  content: attr(data-copies);
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 7px;
+  border: 2px solid black;
+  border-radius: 6px;
+  font-size: 18px;
+  background-color: black;
+  color: var(--accent-color);
+}
+
+.picture-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 8px;
@@ -1060,13 +1131,13 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
 }
 
 /* Next to each other above it, if there isn't enough space */
-#undo-button, #save-button {
+#add-cards-button, #undo-button, #save-button {
   flex: 0 1 auto;
   white-space: nowrap;
 }
 
 @container (max-width: 500px) {
-  #undo-button, #save-button {
+  #add-cards-button, #undo-button, #save-button {
     flex-grow: 1;
   }
 }

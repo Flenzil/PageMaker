@@ -4,9 +4,12 @@ import { showFirstPage, updatePreview } from "./preview-page.js";
 import { load, save } from "./storage.js";
 
 const deckName = document.getElementById("deck-name");
+const deckDetails = document.getElementById("deck-details");
+const NO_DECK = { name: deckName.textContent, details: deckDetails.textContent };
 const undoButton = document.getElementById("undo-button");
 const saveButton = document.getElementById("save-button");
 const MAX_UNDO = 100;
+const START = Symbol("start");
 
 // The xml of MPCFill, which is what changes are made to. That way a changed deck is still a normal deck.
 let deck = null;
@@ -14,6 +17,8 @@ let name = "";
 let latest = 0;
 // Of each picture in the deck, by its id
 const names = new Map();
+// Results of a search that can be added to the deck, by their id
+const pictures = new Map();
 // What to go back to, see edit
 let history = [];
 // Whether it is different from the file that was chosen
@@ -83,6 +88,12 @@ export function getOneSidedSlots(id) {
     .flatMap(({ slots }) => slots);
 }
 
+// What was searched for to find a picture that is in the deck
+export function getQuery(id) {
+  const element = [...getElements("fronts"), ...getElements("backs")].find((other) => getId(other) === id);
+  return element?.querySelector("query")?.textContent ?? "";
+}
+
 // Ids of all pictures in the deck
 export function getPictures() {
   return [...new Set([...getElements("fronts"), ...getElements("backs")].map(getId))];
@@ -111,6 +122,8 @@ function useDeck(text) {
   // A copy, since browsers refuse to send a file that has changed since it was chosen
   setDeck(new Blob([text], { type: "text/xml" }));
   deckName.textContent = name;
+  // The preview shows them once it is updated
+  deckDetails.textContent = "";
   document.getElementById("deck-drop").classList.add("chosen");
   undoButton.hidden = history.length === 0;
   saveButton.hidden = !isChanged || deck === null;
@@ -119,9 +132,36 @@ function useDeck(text) {
   }
 }
 
+// Go back to how it was before there was a deck
+function removeDeck() {
+  setDeck(null);
+  deckName.textContent = NO_DECK.name;
+  deckDetails.textContent = NO_DECK.details;
+  document.getElementById("deck-summary").hidden = true;
+  document.getElementById("deck-drop").classList.remove("chosen");
+  undoButton.hidden = history.length === 0;
+  saveButton.hidden = true;
+  save("deck", undefined);
+}
+
+export function hasDeck() {
+  return deck !== null;
+}
+
+// Start an empty deck, which has to be followed by an edit that adds a card. That is undone together with
+// this. Cardback is the id of the picture for cards without a back.
+export function startDeck(cardback) {
+  remember(START);
+  deck = parse(
+    "<order><details><quantity>0</quantity></details><fronts></fronts><backs></backs><cardback></cardback></order>",
+  );
+  deck.querySelector("cardback").textContent = cardback;
+  name = "My deck.xml";
+}
+
 // Remember how it is now, to be able to go back to it
 function remember(key) {
-  history.push({ key, name, isChanged, text: serialise(), before: getUses(), after: null });
+  history.push({ key, name, isChanged, text: deck && serialise(), before: getUses(), after: null });
   history = history.slice(-MAX_UNDO);
 }
 
@@ -167,7 +207,10 @@ export async function openDeck(file) {
 // Change the deck, and the images on it, with the functions below and those in custom-images.js. Changes
 // with the same key are undone together.
 export function edit(change, key = null) {
-  if (key === null || history.at(-1)?.key !== key) {
+  const last = history.at(-1);
+  if (last?.key === START) {
+    last.key = key;
+  } else if (key === null || last?.key !== key) {
     remember(key);
   }
   change();
@@ -222,12 +265,32 @@ export function addCards(id, count) {
   return added;
 }
 
-// Use a picture that is in the deck as the front or back of copies, or null for no back
+// Lets the result of a search be used in the functions below
+export function knowPicture(picture) {
+  pictures.set(picture.id, picture);
+  names.set(picture.id, picture.name);
+}
+
+function createElement(picture) {
+  if (!picture) {
+    return null;
+  }
+  const element = deck.createElement("card");
+  const contents = { id: picture.id, slots: "", name: picture.file_name, query: picture.query };
+  for (const [tag, text] of Object.entries(contents)) {
+    const child = deck.createElement(tag);
+    child.textContent = text;
+    element.append(child);
+  }
+  return element;
+}
+
+// Use a picture that is in the deck, or is known, as the front or back of copies, or null for no back
 export function setPicture(slots, side, id) {
   const sides = `${side}s`;
   // It could be removed from where it was
   const picture = [...getElements("fronts"), ...getElements("backs")].find((other) => getId(other) === id);
-  const copy = picture?.cloneNode(true);
+  const copy = picture?.cloneNode(true) ?? createElement(pictures.get(id));
   takeOut(sides, slots);
   if (id === null) {
     return;
@@ -253,10 +316,14 @@ undoButton.addEventListener("click", () => {
   if (history.length > 0) {
     history.at(-1).key = null;
   }
-  deck = parse(text);
+  deck = text === null ? null : parse(text);
   ({ name, isChanged } = previous);
   latest += 1;
-  useDeck(text);
+  if (deck === null) {
+    removeDeck();
+  } else {
+    useDeck(text);
+  }
   if (isOtherDeck) {
     forgetSlots();
   }

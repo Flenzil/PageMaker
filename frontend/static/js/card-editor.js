@@ -24,9 +24,12 @@ import {
   getName,
   getOneSidedSlots,
   getPictures,
+  getQuery,
+  knowPicture,
   removeCopies,
   setPicture,
 } from "./deck.js";
+import { createTile, getThumbnail, MPCFillSearch } from "./picture-tiles.js";
 
 const GAP = 10; // px
 
@@ -47,6 +50,9 @@ const picker = document.getElementById("card-picker");
 const pickerTitle = document.getElementById("card-picker-title");
 const pickerUse = document.getElementById("card-picker-use");
 const pickerMove = document.getElementById("card-picker-move");
+const pickerMpcfill = document.getElementById("card-picker-mpcfill");
+const pickerSubmit = document.getElementById("card-picker-submit");
+const pickerStatus = document.getElementById("card-picker-status");
 const pickerSearch = document.getElementById("card-picker-search");
 const pickerList = document.getElementById("card-picker-list");
 const uploadTile = document.getElementById("card-picker-upload");
@@ -526,25 +532,36 @@ async function putPicture(side, picture) {
   });
 }
 
-function createTile(name, url, picture) {
-  const tile = document.createElement("button");
-  tile.type = "button";
-  tile.className = "card-picker-tile";
-  tile.dataset.tooltip = name;
-  tile.setAttribute("aria-label", name);
+const mpcfill = new MPCFillSearch(
+  pickerList,
+  pickerStatus,
+  (card) => {
+    knowPicture(card);
+    putPicture(pickingSide, { id: card.id });
+  },
+  { first: [uploadTile] },
+);
 
-  const label = document.createElement("span");
-  label.textContent = name;
-  const img = document.createElement("img");
-  img.alt = "";
-  img.loading = "lazy";
-  img.referrerPolicy = "no-referrer";
-  img.src = url;
-  img.addEventListener("error", () => img.remove());
+// Show what can be chosen from, which depends on where to get it from
+function drawPicker() {
+  mpcfill.cancel();
+  const isMpcfill = pickerMpcfill.checked;
+  pickerSubmit.hidden = !isMpcfill;
+  pickerStatus.hidden = !isMpcfill;
+  if (isMpcfill) {
+    mpcfill.search(pickerSearch.value);
+  } else {
+    drawTiles();
+  }
+}
 
-  tile.append(label, img);
-  tile.addEventListener("click", () => putPicture(pickingSide, picture));
-  return tile;
+// The name to search for on MPCFill, if the side already has a picture from there
+function getPickedQuery() {
+  const card = ownFront ? null : getDeckCard();
+  if (!card || card.custom === pickingSide || card[pickingSide] === null) {
+    return "";
+  }
+  return getQuery(card[pickingSide]);
 }
 
 function drawTiles() {
@@ -563,23 +580,30 @@ function drawTiles() {
     uploadTile,
     ...ownImages.map((image) => {
       const { label, url, file, trim } = image;
-      return createTile(label, url, { file, trim, ownImage: image, isMoved });
+      return createTile(label, url, () => putPicture(pickingSide, { file, trim, ownImage: image, isMoved }));
     }),
     ...pictures.map((id) =>
-      createTile(getName(id), `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w200`, { id, isMoved }),
+      createTile(getName(id), getThumbnail(id, 200), () => putPicture(pickingSide, { id, isMoved })),
     ),
   );
-  search();
+  filterTiles();
 }
 
 function pick(side) {
   pickingSide = side;
   pickerTitle.textContent = side === "back" ? "Choose a back" : "Choose a front";
-  pickerSearch.value = "";
-  drawTiles();
+  // Usually to replace it with another image of the same card
+  const query = getPickedQuery();
+  pickerSearch.value = query;
+  if (query !== "") {
+    pickerMpcfill.checked = true;
+  } else if (pickerMpcfill.checked) {
+    pickerMove.checked = true;
+  }
+  drawPicker();
   showPicker(true);
   place();
-  pickerSearch.focus();
+  pickerSearch.select();
 }
 
 replaceButton.addEventListener("click", () => pick(clickedSide));
@@ -589,19 +613,31 @@ document.getElementById("card-picker-cancel").addEventListener("click", () => {
   place();
 });
 
-function search() {
+function filterTiles() {
   const text = pickerSearch.value.trim().toLowerCase();
   for (const tile of pickerList.querySelectorAll("[data-tooltip]")) {
     tile.hidden = !tile.dataset.tooltip.toLowerCase().includes(text);
   }
 }
 
-pickerSearch.addEventListener("input", search);
-pickerUse.addEventListener("change", drawTiles);
+pickerSearch.addEventListener("input", () => {
+  // Only once it is submitted for MPCFill, to not send a request for every letter
+  if (!pickerMpcfill.checked) {
+    filterTiles();
+  }
+});
+pickerSubmit.addEventListener("click", drawPicker);
+pickerUse.addEventListener("change", () => {
+  // Those in the deck aren't searched by the same name
+  pickerSearch.value = pickerMpcfill.checked ? getPickedQuery() : "";
+  drawPicker();
+});
 pickerSearch.addEventListener("keydown", (event) => {
-  // Would close the dialog
   if (event.key === "Enter") {
     event.preventDefault();
+    if (pickerMpcfill.checked) {
+      drawPicker();
+    }
   }
 });
 
@@ -623,7 +659,10 @@ dialog.addEventListener("pointerdown", (event) => {
     dialog.close();
   }
 });
-dialog.addEventListener("close", markCards);
+dialog.addEventListener("close", () => {
+  mpcfill.cancel();
+  markCards();
+});
 document.addEventListener("preview-updated", () => {
   markCards();
   if (dialog.open) {
