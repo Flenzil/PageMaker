@@ -23,6 +23,10 @@
 
   <div id="card-picker" hidden>
     <h2 id="card-picker-title"></h2>
+    <div id="card-picker-use" class="segments" role="radiogroup" aria-label="What happens to the chosen card">
+      <label data-tooltip="It is only used here, and no longer printed as a card of its own. Two-sided cards can't be moved."><input type="radio" name="use" id="card-picker-move" checked> Move it here</label>
+      <label data-tooltip="It also stays in the deck as it is."><input type="radio" name="use"> Use a copy</label>
+    </div>
     <input type="search" id="card-picker-search" placeholder="Search" aria-label="Search your cards">
     <div id="card-picker-list">
       <button type="button" class="card-picker-tile" id="card-picker-upload"><span>Upload an image</span></button>

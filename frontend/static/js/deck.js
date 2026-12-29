@@ -76,6 +76,13 @@ export function getName(id) {
   return names.get(id) ?? "Unknown card";
 }
 
+// Slots of the copies that have a picture on their front, and nothing on their back
+export function getOneSidedSlots(id) {
+  return getCards()
+    .filter(({ front, back }) => front === id && back === null)
+    .flatMap(({ slots }) => slots);
+}
+
 // Ids of all pictures in the deck
 export function getPictures() {
   return [...new Set([...getElements("fronts"), ...getElements("backs")].map(getId))];

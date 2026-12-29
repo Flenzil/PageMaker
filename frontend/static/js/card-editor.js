@@ -11,7 +11,17 @@ import {
   showImage,
   takeOff,
 } from "./custom-images.js";
-import { addCopies, countCards, edit, getCard, getName, getPictures, removeCopies, setPicture } from "./deck.js";
+import {
+  addCopies,
+  countCards,
+  edit,
+  getCard,
+  getName,
+  getOneSidedSlots,
+  getPictures,
+  removeCopies,
+  setPicture,
+} from "./deck.js";
 
 const GAP = 10; // px
 
@@ -28,6 +38,8 @@ const removeBackButton = document.getElementById("card-editor-remove-back");
 const removeButton = document.getElementById("card-editor-remove");
 const picker = document.getElementById("card-picker");
 const pickerTitle = document.getElementById("card-picker-title");
+const pickerUse = document.getElementById("card-picker-use");
+const pickerMove = document.getElementById("card-picker-move");
 const pickerSearch = document.getElementById("card-picker-search");
 const pickerList = document.getElementById("card-picker-list");
 const uploadTile = document.getElementById("card-picker-upload");
@@ -223,8 +235,19 @@ removeBackButton.addEventListener("click", () => {
   });
 });
 
-// Put a picture on one side of the chosen copies: { id } of one in the deck, or { file, trim } of an image
-async function putPicture(side, { id, file, trim }) {
+// Copies of a card in the deck that can be moved onto the chosen ones, as they have nothing on their back
+function getMovableSlots(id, slots) {
+  return getOneSidedSlots(id).filter((other) => !slots.includes(other) && !findImageInSlot(other));
+}
+
+// The same for the user's own images
+function isMovable(image) {
+  return image.pairedWith === null && !getImages().some(({ pairedWith }) => pairedWith === image.name);
+}
+
+// Put a picture on one side of the chosen copies: { id } of one in the deck, or { file, trim } of an image.
+// With isMoved it is taken from the card that has it now, which is ownImage for an image.
+async function putPicture(side, { id, file, trim, ownImage, isMoved = false }) {
   const card = getClicked();
   const slots = getChosenSlots(card);
   const { image } = card;
@@ -235,7 +258,11 @@ async function putPicture(side, { id, file, trim }) {
   // Each image is on one kind of card, so it has to be split if only some of its copies change
   let otherImage = isOnOtherSide ? image : null;
   try {
-    newImage = file ? await createImage(file, trim) : null;
+    // What is left of an image with more copies stays a card
+    const isWholeImage = isMoved && ownImage?.copies <= slots.length;
+    if (file) {
+      newImage = isWholeImage ? ownImage : await createImage(file, trim);
+    }
     if (isOnOtherSide && slots.length < image.slots.length) {
       otherImage = await createImage(image.file, image.trim);
     }
@@ -246,6 +273,10 @@ async function putPicture(side, { id, file, trim }) {
 
   // The deck can be changed while the image is being sent
   if (!slots.every((other) => getCard(other) && findImageInSlot(other) === image)) {
+    return;
+  }
+
+  if (isMoved && ownImage && !(getImages().includes(ownImage) && isMovable(ownImage))) {
     return;
   }
 
@@ -264,8 +295,14 @@ async function putPicture(side, { id, file, trim }) {
       putOn(otherImage, slots, side);
     }
 
+    if (isMoved && ownImage && newImage !== ownImage) {
+      ownImage.copies -= slots.length;
+    }
+
     if (newImage === null) {
+      const moved = isMoved ? getMovableSlots(id, slots).slice(0, slots.length) : [];
       setPicture(slots, side, id);
+      removeCopies(moved);
     } else if (!leavesDeck) {
       putOn(newImage, slots, keeps);
     } else {
@@ -301,20 +338,37 @@ function createTile(name, url, picture) {
   return tile;
 }
 
+function drawTiles() {
+  const isMoved = pickerMove.checked;
+  const slots = getChosenSlots(getClicked());
+  let ownImages = getImages();
+  let pictures = getPictures();
+  if (isMoved) {
+    ownImages = ownImages.filter(isMovable);
+    pictures = pictures.filter((id) => getMovableSlots(id, slots).length > 0);
+  } else {
+    // Images that share a file are the same picture
+    ownImages = [...new Map(ownImages.map((image) => [image.file, image])).values()];
+  }
+
+  pickerList.replaceChildren(
+    uploadTile,
+    ...ownImages.map((image) => {
+      const { label, url, file, trim } = image;
+      return createTile(label, url, { file, trim, ownImage: image, isMoved });
+    }),
+    ...pictures.map((id) =>
+      createTile(getName(id), `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w200`, { id, isMoved }),
+    ),
+  );
+  search();
+}
+
 function pick(side) {
   pickingSide = side;
   pickerTitle.textContent = side === "back" ? "Choose a back" : "Choose a front";
   pickerSearch.value = "";
-
-  // Images that share a file are the same picture
-  const ownImages = [...new Map(getImages().map((image) => [image.file, image])).values()];
-  pickerList.replaceChildren(
-    uploadTile,
-    ...ownImages.map(({ label, url, file, trim }) => createTile(label, url, { file, trim })),
-    ...getPictures().map((id) =>
-      createTile(getName(id), `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w200`, { id }),
-    ),
-  );
+  drawTiles();
   showPicker(true);
   place();
   pickerSearch.focus();
@@ -327,12 +381,15 @@ document.getElementById("card-picker-cancel").addEventListener("click", () => {
   place();
 });
 
-pickerSearch.addEventListener("input", () => {
-  const search = pickerSearch.value.trim().toLowerCase();
+function search() {
+  const text = pickerSearch.value.trim().toLowerCase();
   for (const tile of pickerList.querySelectorAll("[data-tooltip]")) {
-    tile.hidden = !tile.dataset.tooltip.toLowerCase().includes(search);
+    tile.hidden = !tile.dataset.tooltip.toLowerCase().includes(text);
   }
-});
+}
+
+pickerSearch.addEventListener("input", search);
+pickerUse.addEventListener("change", drawTiles);
 pickerSearch.addEventListener("keydown", (event) => {
   // Would close the dialog
   if (event.key === "Enter") {
