@@ -25,6 +25,8 @@ class TestDescribePages(unittest.TestCase):
         self.assertEqual([page['name'] for page in pages], ['1', '1 back', '2'])
         self.assertEqual([card['id'] for card in pages[0]['cards']], ['double'] + ['single'] * 8)
         self.assertEqual([card['id'] for card in pages[1]['cards']], ['back'])
+        slots = [card['slot'] for page in (pages[0], pages[2]) for card in page['cards']]
+        self.assertEqual(slots, [str(i) for i in range(11)])
         self.assertEqual(len(pages[2]['cards']), 2)
         # More cards fit on a page without bleed
         self.assertEqual((pages[0]['spaces'], pages[2]['spaces']), (0, 7))

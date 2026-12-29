@@ -82,7 +82,8 @@ function getChosenSlots({ slots }) {
 }
 
 function markCards() {
-  const slots = (dialog.open && getClicked()?.slots) || [];
+  const clicked = dialog.open ? getClicked() : null;
+  const slots = clicked ? getChosenSlots(clicked) : [];
   for (const card of preview.children) {
     card.classList.toggle("editing", slots.includes(card.dataset.slot));
   }
@@ -119,6 +120,7 @@ function draw() {
   replaceButton.textContent = hasBack || clickedSide === "back" ? "Replace this side" : "Replace image";
   addBackButton.hidden = hasBack || clickedSide === "back";
   // The user's own image would be left without a card
+  removeBackButton.textContent = clickedSide === "back" ? "Remove this back" : "Remove its back";
   removeBackButton.hidden = !hasBack || card.custom === "front";
   removeButton.disabled = getChosenSlots(card).length === countCards();
   document.getElementById("card-editor-note").hidden = !removeButton.disabled;
@@ -208,7 +210,10 @@ copies.addEventListener("input", () => {
 copies.addEventListener("change", () => {
   copies.value = getClicked().slots.length;
 });
-scope.addEventListener("change", draw);
+scope.addEventListener("change", () => {
+  draw();
+  markCards();
+});
 
 removeButton.addEventListener("click", () => {
   const card = getClicked();

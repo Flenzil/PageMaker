@@ -80,13 +80,15 @@ def describe_pages(project: Project, options: Options) -> list[dict]:
     Describe each side of each page, in the order: page 1, back of page 1, page 2...
 
     Returns:
-        (list[dict]): name of each page and its cards, see describe_side, with the first slot of each card. Fronts
+        (list[dict]): name of each page and its cards, see describe_side, with the slot of each copy. Fronts
                       also have the number of spaces that are left for more cards.
     '''
     layout = Layout.from_options(options)
     generic_back = project.generic_back if options.use_generic_card_backs else None
     cards = combine_and_sort(project.fronts, project.backs, generic_back)
     pages = []
+    # Of each card, as its copies are repeated
+    remaining_slots = {id(card): iter(card.slots) for card in cards}
 
     for number, plan in enumerate(plan_pages(cards, layout), start=1):
         page = Page(layout, plan.has_back)
@@ -94,8 +96,8 @@ def describe_pages(project: Project, options: Options) -> list[dict]:
         backs = []
 
         for card in plan.cards:
-            # Which card it is, as both sides of it share this
-            slot = {'slot': card.slots[0]}
+            # Which copy of which card it is, as both sides of it share this
+            slot = {'slot': next(remaining_slots[id(card)])}
             fronts.append(describe_side(card.front, page, *page.paste_position(page.current_col)) | slot)
             if card.back is not None:
                 backs.append(describe_side(card.back, page, *page.paste_position(page.current_col_back)) | slot)
