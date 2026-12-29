@@ -55,7 +55,7 @@ again. Once they take up more than 5GB, the least recently used are removed. Thi
 Developers can create a `params_local.py` in the `src` folder to override parameters in `params.py` without overwriting the original.
 
 ### Web page
-There is also a web page, with a preview of the pages:
+There is also a web page, with a preview of the pages. Click on a card in it to change the number of copies or its image, or to remove it:
 ```
 python3 -m frontend.app
 ```

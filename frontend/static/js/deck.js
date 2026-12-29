@@ -1,6 +1,7 @@
 import { sendForm, setDeck } from "./api.js";
-import { getPairs, removeImage, restorePairs, setDeckSides } from "./custom-images.js";
+import { getPairs, removeImage, restoreImages, restorePairs, setDeckSides } from "./custom-images.js";
 import { showFirstPage, updatePreview } from "./preview-page.js";
+import { load, save } from "./storage.js";
 
 const deckName = document.getElementById("deck-name");
 const undoButton = document.getElementById("undo-button");
@@ -13,6 +14,8 @@ let name = "";
 let latest = 0;
 // What to go back to, see remember
 let history = [];
+// Whether it is different from the file that was chosen
+let isChanged = false;
 
 function parse(text) {
   const parsed = new DOMParser().parseFromString(text, "text/xml");
@@ -63,6 +66,9 @@ async function applyDeck(text) {
   deckName.textContent = name;
   document.getElementById("deck-drop").classList.add("chosen");
   showButtons();
+  if (deck !== null) {
+    save("deck", { name, text, isChanged });
+  }
 
   // Before the preview, as images can be paired with cards that aren't in the deck any more. If it can't
   // be read then the preview shows why.
@@ -82,7 +88,7 @@ function remember(key) {
   if (deck === null || (key !== null && history.at(-1)?.key === key)) {
     return;
   }
-  history.push({ key, name, text: serialise(), pairs: getPairs(), addedImage: null });
+  history.push({ key, name, isChanged, text: serialise(), pairs: getPairs(), addedImage: null });
   history = history.slice(-MAX_UNDO);
 }
 
@@ -95,7 +101,7 @@ export function rememberImage(image) {
 
 function showButtons() {
   undoButton.hidden = history.length === 0;
-  saveButton.hidden = history.length === 0 || deck === null;
+  saveButton.hidden = !isChanged || deck === null;
 }
 
 export async function openDeck(file) {
@@ -103,6 +109,7 @@ export async function openDeck(file) {
   remember(null);
   deck = parse(text);
   name = file.name;
+  isChanged = false;
   showFirstPage();
   await applyDeck(text);
 }
@@ -116,6 +123,7 @@ export function setCardCopies(slot, copies, { key = null, image = null } = {}) {
   }
   remember(key);
   history.at(-1).addedImage = image;
+  isChanged = true;
 
   if (copies < slots.length) {
     const removed = new Set(slots.slice(copies));
@@ -141,9 +149,9 @@ export function setCardCopies(slot, copies, { key = null, image = null } = {}) {
 }
 
 undoButton.addEventListener("click", async () => {
-  const { name: previousName, text, pairs, addedImage } = history.pop();
+  const { text, pairs, addedImage, ...previous } = history.pop();
   deck = parse(text);
-  name = previousName;
+  ({ name, isChanged } = previous);
   if (addedImage) {
     removeImage(addedImage);
   }
@@ -159,3 +167,17 @@ saveButton.addEventListener("click", () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+
+// Continue with what was there before the page was refreshed
+async function restore() {
+  const [savedDeck, savedImages] = await Promise.all([load("deck"), load("images")]);
+  // Unless something has been chosen in the meantime
+  if (savedDeck && latest === 0) {
+    ({ name, isChanged } = savedDeck);
+    deck = parse(savedDeck.text);
+    await applyDeck(savedDeck.text);
+  }
+  await restoreImages(savedImages);
+}
+
+restore();

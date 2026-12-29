@@ -1,5 +1,6 @@
 import { adjustTrim } from "./adjust.js";
 import { request, setCustomImages, showError } from "./api.js";
+import { save } from "./storage.js";
 
 const list = document.getElementById("custom-image-list");
 const template = document.getElementById("custom-image-template");
@@ -7,6 +8,7 @@ const dropTitle = document.getElementById("image-drop-title");
 const dropDetails = document.getElementById("image-drop-details");
 const MAX_COPIES = Number(template.content.querySelector(".custom-image-copies input").max);
 
+// file:       the image itself
 // name:       what the server calls it
 // label:      its original file name
 // url:        to show it with
@@ -19,6 +21,8 @@ const MAX_COPIES = Number(template.content.querySelector(".custom-image-copies i
 let images = [];
 let deckSides = [];
 let adding = 0;
+// Nothing is saved until what was saved before is back
+let isRestoring = true;
 
 // The custom image that belongs to the id of a card in the preview, if any
 export function findCustomImage(id) {
@@ -285,6 +289,20 @@ function saveImages() {
       };
     }),
   );
+
+  if (!isRestoring) {
+    save(
+      "images",
+      images.map(({ file, name, trim, copies, pairedWith, pairCopies }) => ({
+        file,
+        name,
+        trim,
+        copies,
+        pairedWith,
+        pairCopies,
+      })),
+    );
+  }
 }
 
 function notify() {
@@ -369,8 +387,8 @@ export function replaceWithNewImage(file, copies, removeReplaced) {
   });
 }
 
-// prepare is called with each image, before it is shown
-export async function addImages(files, prepare = () => {}) {
+// prepare is called with each image, before it is shown, and finish once all of them have been added
+export async function addImages(files, prepare = () => {}, finish = () => {}) {
   const errors = [];
   adding += files.length;
   draw();
@@ -382,7 +400,7 @@ export async function addImages(files, prepare = () => {}) {
       const { name, trim } = await request("/custom-images", { method: "POST", body: data });
       const bitmap = await createImageBitmap(file, { resizeHeight: 1000, resizeQuality: "high" });
       const url = URL.createObjectURL(file);
-      const image = { name, label: file.name, url, bitmap, pairedWith: null, copies: 1, pairCopies: null, trim };
+      const image = { file, name, label: file.name, url, bitmap, trim, pairedWith: null, copies: 1, pairCopies: null };
       image.row = createRow(image);
       images.push(image);
       prepare(image);
@@ -393,11 +411,40 @@ export async function addImages(files, prepare = () => {}) {
     draw();
   }
 
+  finish();
   update();
   if (errors.length > 0) {
     // After the preview, which hides the previous error once it has updated
     document.addEventListener("preview-updated", () => showError(errors.join("\n")), { once: true });
   }
+}
+
+// Add the images that were saved before the page was refreshed
+export async function restoreImages(saved = []) {
+  const newNames = new Map();
+  const restored = [];
+
+  if (saved.length > 0) {
+    await addImages(
+      saved.map(({ file }) => file),
+      (image) => {
+        const before = saved.find(({ file }) => file === image.file);
+        newNames.set(before.name, image.name);
+        restored.push({ image, before });
+        showTrim(image.row.querySelector(".custom-image-edges select"), before.trim);
+        Object.assign(image, { trim: before.trim, copies: before.copies });
+      },
+      () => {
+        for (const { image, before } of restored) {
+          // The key of another image is its name, which the server chooses again
+          const pairedWith = newNames.get(before.pairedWith) ?? before.pairedWith;
+          Object.assign(image, { pairedWith, pairCopies: before.pairCopies });
+        }
+      },
+    );
+  }
+
+  isRestoring = false;
 }
 
 document.getElementById("image-input").addEventListener("change", ({ target }) => {
