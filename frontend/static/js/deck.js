@@ -100,6 +100,14 @@ export function getQuery(id) {
   return element?.querySelector("query")?.textContent ?? "";
 }
 
+// Of all pictures in the deck
+export function getCardNames() {
+  const queries = [...getElements("fronts"), ...getElements("backs")].map(
+    (element) => element.querySelector("query")?.textContent ?? "",
+  );
+  return [...new Set(queries)];
+}
+
 // Ids of all pictures in the deck
 export function getPictures() {
   return [...new Set([...getElements("fronts"), ...getElements("backs")].map(getId))];

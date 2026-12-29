@@ -1,6 +1,16 @@
 import { request } from "./api.js";
+import { getCardNames } from "./deck.js";
 
 const DELAY = 80; // Milliseconds after typing
+
+// Those that fit the deck are first
+function getNames(query) {
+  return request("/card-names", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, deck: getCardNames() }),
+  }).catch(() => ({ names: [] }));
+}
 
 // Suggests names of cards while typing in input. onChoose is called once one is chosen, and isActive tells
 // whether to suggest any.
@@ -66,16 +76,12 @@ export function addSuggestions(input, onChoose, isActive = () => true) {
   async function suggest() {
     const number = ++latest;
     // It is still possible to search without them
-    const { names } = await request(`/card-names?${new URLSearchParams({ query: input.value })}`).catch(() => ({
-      names: [],
-    }));
+    const { names } = await getNames(input.value);
     if (number === latest) {
       show(names);
     }
   }
 
-  // The list is downloaded the first time, which would otherwise be waited for while typing
-  input.addEventListener("focus", () => request("/card-names").catch(() => {}), { once: true });
   input.addEventListener("input", () => {
     clearTimeout(timer);
     if (isActive() && input.value.trim() !== "") {

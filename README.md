@@ -61,7 +61,9 @@ python3 -m frontend.app
 ```
 
 Then open http://127.0.0.1:5000 and drop your `cards.xml` onto it, along with any images of your own. Or start
-without an xml: "Add cards" searches the images of MPCFill and adds both sides of two-sided cards, and "Save deck" saves the result as an xml. The preview gets small versions of the
+without an xml: "Add cards" searches the images of MPCFill and adds both sides of two-sided cards, and "Save deck" saves the result as an xml.
+The names that are suggested while searching are ordered by how much they are played and how well they fit the deck. For this, about
+25 MB of card data is downloaded from Scryfall once a week. The preview gets small versions of the
 card images straight from Google Drive.
 
 ### Docker

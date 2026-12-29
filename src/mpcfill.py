@@ -9,7 +9,7 @@ from collections import OrderedDict, deque
 from typing import Iterable
 
 import src.params as params
-from src.card_names import get_words
+from src.card_names import get_key, get_words
 from src.exceptions import SearchException
 
 '''
@@ -32,12 +32,6 @@ MAX_REQUESTS = 6
 PER_SECONDS = 9
 
 UNEXPECTED = 'MPCFill gave an answer that could not be understood. Its search may have changed.'
-
-
-def get_key(name: str) -> str:
-    '''The same for a name and what MPCFill makes of it, which leaves out some words and punctuation'''
-    words = get_words(name)
-    return ''.join(word for word in words if word not in ('the', 'and', 'of', 'a', 'an')) or ''.join(words)
 
 
 def get_likeness(card: dict, other: dict) -> tuple:

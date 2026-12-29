@@ -170,8 +170,12 @@ class TestFrontend(unittest.TestCase):
     def test_suggest_card_names(self):
         with patch('frontend.app.card_names') as card_names:
             card_names.suggest.return_value = ['Sol Ring']
-            self.assertEqual(self.client.get('/card-names?query=so').json, {'names': ['Sol Ring']})
-            card_names.suggest.assert_called_once_with('so')
+            response = self.client.post('/card-names', json={'query': 'so', 'deck': ['mox']})
+            self.assertEqual(response.json, {'names': ['Sol Ring']})
+            card_names.suggest.assert_called_once_with('so', ['mox'])
+
+            for body in ({}, [], {'query': 1, 'deck': []}, {'query': 'a', 'deck': 'b'}, {'query': 'a', 'deck': [1]}):
+                self.assertEqual(self.client.post('/card-names', json=body).status_code, 400)
 
     def test_failed_job_gives_reason(self):
         with patch('frontend.jobs.build_pages', side_effect=OSError('secret detail')):

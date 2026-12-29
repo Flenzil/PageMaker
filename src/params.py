@@ -6,6 +6,7 @@ IMAGE_PATH = Path(ROOT / "data/images")
 CUSTOM_IMAGE_PATH = Path(ROOT / "data/custom images")
 PAGE_PATH = Path(ROOT / "pages")
 XML_PATH = Path(ROOT / "data/xml")
+CARD_INFO_PATH = Path(ROOT / "data/card_info.json")
 
 # Resolution of cards in pixels
 card_width_max = 3000    # 1200 dpi

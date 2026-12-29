@@ -1,8 +1,9 @@
 import json
+import threading
 from dataclasses import fields
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, abort, jsonify, render_template, request, send_file
 from werkzeug.exceptions import HTTPException
 
 import src.params as params
@@ -22,7 +23,7 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1000 ** 2
 jobs = Jobs()
 custom_images = CustomImages()
 mpcfill = MPCFill()
-card_names = CardNames(mpcfill.get_pairs)
+card_names = CardNames()
 
 # Of each custom image
 MAX_COPIES = 999
@@ -169,9 +170,14 @@ def search_mpcfill():
     return jsonify(mpcfill.search(request.args.get('query', '')))
 
 
-@app.get('/card-names')
+@app.post('/card-names')
 def suggest_card_names():
-    return jsonify(names=card_names.suggest(request.args.get('query', '')))
+    '''Expects the text to complete as query, and the names of the cards in the deck as deck'''
+    body = request.get_json(silent=True)
+    query, deck = (body.get('query'), body.get('deck')) if isinstance(body, dict) else (None, None)
+    if not isinstance(query, str) or not isinstance(deck, list) or not all(isinstance(name, str) for name in deck):
+        abort(400)
+    return jsonify(names=card_names.suggest(query, deck))
 
 
 @app.get('/mpcfill/cardback')
@@ -224,6 +230,9 @@ if __name__ == "__main__":
 
     # Otherwise changed templates are only used after starting again
     app.config['TEMPLATES_AUTO_RELOAD'] = True
+
+    # Takes a while the first time, and once a week
+    threading.Thread(target=card_names.load, kwargs={'refresh': True}, daemon=True).start()
 
     server = Server(app.wsgi_app)
     server.watch('frontend/templates/')
