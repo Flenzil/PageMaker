@@ -49,4 +49,5 @@ document.documentElement.addEventListener("mouseleave", () => {
   current = null;
 });
 document.addEventListener("pointerdown", hide);
+document.addEventListener("input", hide);
 document.addEventListener("scroll", hide, true);

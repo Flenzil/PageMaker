@@ -26,9 +26,10 @@ MAX_QUERY_LENGTH = 100
 # Enough to choose from. More precise searches have less results
 MAX_RESULTS = 300
 MAX_OTHER_NAMES = 50
-# Too many requests right after each other are refused by the server
-MAX_REQUESTS = 4
-PER_SECONDS = 6
+# Too many requests right after each other are refused by the server. This is enough to search for a
+# two-sided card and start a deck with it without waiting.
+MAX_REQUESTS = 6
+PER_SECONDS = 9
 
 UNEXPECTED = 'MPCFill gave an answer that could not be understood. Its search may have changed.'
 

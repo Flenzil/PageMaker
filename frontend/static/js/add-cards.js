@@ -1,6 +1,7 @@
 import { request } from "./api.js";
-import { addCards, edit, getOneSidedSlots, hasDeck, knowPicture, startDeck } from "./deck.js";
+import { addCards, countUses, edit, hasDeck, knowPicture, startDeck } from "./deck.js";
 import { MPCFillSearch } from "./picture-tiles.js";
+import { addSuggestions } from "./suggestions.js";
 
 const dialog = document.getElementById("add-cards");
 const input = document.getElementById("add-cards-search");
@@ -10,7 +11,7 @@ const status = document.getElementById("add-cards-status");
 // Shows how many there are of each result
 function showCopies() {
   for (const tile of list.querySelectorAll(".card-picker-tile")) {
-    const copies = getOneSidedSlots(tile.dataset.id).length;
+    const copies = countUses(tile.dataset.id);
     if (copies > 0) {
       tile.dataset.copies = `×${copies}`;
     } else {
@@ -38,12 +39,19 @@ async function addCard(card) {
     }
   }
 
-  knowPicture(card);
-  edit(() => addCards(card.id, 1));
+  // Both sides of a two-sided card, whichever was chosen
+  const other = card.other_side;
+  const [front, back] = other && card.side === "back" ? [other, card] : [card, other];
+  knowPicture(front);
+  if (back) {
+    knowPicture(back);
+  }
+  edit(() => addCards(front.id, 1, back?.id));
   showCopies();
 }
 
-const results = new MPCFillSearch(list, status, addCard, { onShow: showCopies });
+const results = new MPCFillSearch(list, status, addCard, { onShow: showCopies, addsBothSides: true });
+addSuggestions(input, () => results.search(input.value));
 
 document.getElementById("add-cards-button").addEventListener("click", () => {
   showCopies();

@@ -88,6 +88,12 @@ export function getOneSidedSlots(id) {
     .flatMap(({ slots }) => slots);
 }
 
+// How many cards have a picture on either side
+export function countUses(id) {
+  const elements = [...getElements("fronts"), ...getElements("backs")].filter((element) => getId(element) === id);
+  return new Set(elements.flatMap(getSlots)).size;
+}
+
 // What was searched for to find a picture that is in the deck
 export function getQuery(id) {
   const element = [...getElements("fronts"), ...getElements("backs")].find((other) => getId(other) === id);
@@ -258,10 +264,13 @@ export function addCopies(slot, count) {
   return added;
 }
 
-// Add copies of a new card with a picture that is in the deck. Returns their slots.
-export function addCards(id, count) {
+// Add copies of a new card with pictures that are in the deck or are known. Returns their slots.
+export function addCards(id, count, back = null) {
   const added = getFreeSlots(count);
   setPicture(added, "front", id);
+  if (back !== null) {
+    setPicture(added, "back", back);
+  }
   return added;
 }
 

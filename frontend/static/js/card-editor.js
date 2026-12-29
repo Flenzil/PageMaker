@@ -30,6 +30,7 @@ import {
   setPicture,
 } from "./deck.js";
 import { createTile, getThumbnail, MPCFillSearch } from "./picture-tiles.js";
+import { addSuggestions } from "./suggestions.js";
 
 const GAP = 10; // px
 
@@ -541,6 +542,8 @@ const mpcfill = new MPCFillSearch(
   },
   { first: [uploadTile] },
 );
+
+addSuggestions(pickerSearch, () => drawPicker(), () => pickerMpcfill.checked);
 
 // Show what can be chosen from, which depends on where to get it from
 function drawPicker() {

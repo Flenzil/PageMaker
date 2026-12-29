@@ -27,10 +27,10 @@ export function createTile(name, url, onChoose) {
 }
 
 // Searches on MPCFill, and shows the results in list after the elements in first. onChoose is called with
-// the chosen result.
+// the chosen result. With addsBothSides it is explained that this is what it does for two-sided cards.
 export class MPCFillSearch {
-  constructor(list, status, onChoose, { first = [], onShow = () => {} } = {}) {
-    Object.assign(this, { list, status, onChoose, first, onShow });
+  constructor(list, status, onChoose, { first = [], onShow = () => {}, addsBothSides = false } = {}) {
+    Object.assign(this, { list, status, onChoose, first, onShow, addsBothSides });
     this.latest = 0;
   }
 
@@ -70,6 +70,9 @@ export class MPCFillSearch {
     } else {
       this.status.textContent = `${total} image${total === 1 ? "" : "s"}`;
     }
+    if (this.addsBothSides && cards.some((card) => card.other_side)) {
+      this.status.textContent += ". Both sides of two-sided cards are added.";
+    }
     this.onShow();
   }
 
@@ -80,6 +83,10 @@ export class MPCFillSearch {
     tile.dataset.id = card.id;
     const details = document.createElement("span");
     details.textContent = `${card.dpi} DPI, ${card.source}`;
+    if (this.addsBothSides && card.is_two_sided) {
+      // Whether there is something left to do
+      details.textContent += card.other_side ? ", two-sided" : `, only the ${card.side} was found`;
+    }
     result.append(tile, details);
     return result;
   }
