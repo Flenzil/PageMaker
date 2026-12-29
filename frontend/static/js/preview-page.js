@@ -57,11 +57,19 @@ function drawCustomImage(bitmap, position, aspectRatio) {
   return canvas;
 }
 
-function createCard({ id, name, left, top, width, height, image, crop_marks: cropMarks }) {
-  const card = document.createElement("div");
+function createCard({ id, name, slot, left, top, width, height, image, crop_marks: cropMarks }) {
+  // Clicking on it is handled in card-editor.js
+  const isExample = id === "example";
+  const card = document.createElement(isExample ? "div" : "button");
   card.className = "preview-card";
   const customImage = findCustomImage(id);
-  card.dataset.tooltip = customImage?.label ?? name;
+  const label = customImage?.label ?? name;
+  card.dataset.tooltip = isExample ? label : `${label} (click to change)`;
+  if (!isExample) {
+    card.type = "button";
+    card.setAttribute("aria-label", `Change ${label}`);
+    Object.assign(card.dataset, { id, slot, side: pages[currentPage].name.endsWith("back") ? "back" : "front" });
+  }
   setPosition(card, { left, top, width, height });
 
   const bleed = document.createElement("div");
@@ -72,23 +80,23 @@ function createCard({ id, name, left, top, width, height, image, crop_marks: cro
     bleed.append(drawCustomImage(customImage.bitmap, image, aspectRatio));
   } else {
     // Shown until the image has loaded, or if it can't be
-    const label = document.createElement("span");
-    label.className = "preview-card-name";
-    label.textContent = name;
+    const placeholder = document.createElement("span");
+    placeholder.className = "preview-card-name";
+    placeholder.textContent = name;
 
     const img = document.createElement("img");
     img.alt = "";
     img.referrerPolicy = "no-referrer";
     // Small versions of the images, straight from Google Drive
     img.src =
-      id === "example"
+      isExample
         ? preview.dataset.exampleImage
         : `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w400`;
-    img.addEventListener("load", () => label.remove());
+    img.addEventListener("load", () => placeholder.remove());
     img.addEventListener("error", () => img.remove());
     setPosition(img, image);
 
-    bleed.append(label, img);
+    bleed.append(placeholder, img);
   }
 
   card.append(bleed);

@@ -1,0 +1,19 @@
+<dialog id="card-editor" aria-labelledby="card-editor-title">
+  <form method="dialog">
+    <h2 id="card-editor-title"></h2>
+    <div class="custom-image-copies">
+      Copies
+      <div class="stepper">
+        <button type="button" class="down" data-step="-1" aria-label="Fewer copies"></button>
+        <input type="number" id="card-editor-copies" min="1" max="{{ max_copies }}" step="1" aria-label="Copies">
+        <button type="button" class="up" data-step="1" aria-label="More copies"></button>
+      </div>
+    </div>
+    <button type="button" class="chunky-button" id="card-editor-replace">Replace image</button>
+    <button type="button" class="chunky-button" id="card-editor-add-back">Add a back</button>
+    <button type="button" class="chunky-button" id="card-editor-remove">Remove</button>
+    <p id="card-editor-note" hidden></p>
+    <button class="chunky-button">Done</button>
+    <input type="file" id="card-editor-image" accept="image/*" hidden>
+  </form>
+</dialog>

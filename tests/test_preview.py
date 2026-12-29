@@ -33,6 +33,7 @@ class TestDescribePages(unittest.TestCase):
         front, back = (page['cards'][0] for page in describe_pages(self.project, Options())[:2])
         self.assertAlmostEqual(front['left'], 100 - back['left'] - back['width'], delta=0.1)
         self.assertEqual(front['top'], back['top'])
+        self.assertEqual((front['slot'], back['slot']), ('0', '0'))
 
     def test_generic_backs(self):
         pages = describe_pages(self.project, Options(use_generic_card_backs=True))

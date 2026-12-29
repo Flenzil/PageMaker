@@ -80,8 +80,8 @@ def describe_pages(project: Project, options: Options) -> list[dict]:
     Describe each side of each page, in the order: page 1, back of page 1, page 2...
 
     Returns:
-        (list[dict]): name of each page and its cards, see describe_side. Fronts also have the number of spaces
-                      that are left for more cards.
+        (list[dict]): name of each page and its cards, see describe_side, with the first slot of each card. Fronts
+                      also have the number of spaces that are left for more cards.
     '''
     layout = Layout.from_options(options)
     generic_back = project.generic_back if options.use_generic_card_backs else None
@@ -94,9 +94,11 @@ def describe_pages(project: Project, options: Options) -> list[dict]:
         backs = []
 
         for card in plan.cards:
-            fronts.append(describe_side(card.front, page, *page.paste_position(page.current_col)))
+            # Which card it is, as both sides of it share this
+            slot = {'slot': card.slots[0]}
+            fronts.append(describe_side(card.front, page, *page.paste_position(page.current_col)) | slot)
             if card.back is not None:
-                backs.append(describe_side(card.back, page, *page.paste_position(page.current_col_back)))
+                backs.append(describe_side(card.back, page, *page.paste_position(page.current_col_back)) | slot)
             page.move_to_next_position()
 
         columns, rows = layout.grid_size(with_bleed=page.keep_bleed)

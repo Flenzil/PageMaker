@@ -202,8 +202,7 @@ function createRow(image) {
   const removeButton = row.querySelector(".custom-image-remove");
   removeButton.setAttribute("aria-label", `Remove ${image.label}`);
   removeButton.addEventListener("click", () => {
-    images = images.filter((other) => other !== image);
-    URL.revokeObjectURL(image.url);
+    removeImage(image);
     update();
   });
 
@@ -312,7 +311,66 @@ export function setDeckSides(sides) {
   saveImages();
 }
 
-export async function addImages(files) {
+// Doesn't update anything, as the deck is changed as well
+export function removeImage(image) {
+  if (images.includes(image)) {
+    images = images.filter((other) => other !== image);
+    URL.revokeObjectURL(image.url);
+  }
+}
+
+// How images are paired now, which changes to the deck can affect
+export function getPairs() {
+  return images.map((image) => ({ image, pairedWith: image.pairedWith, pairCopies: image.pairCopies }));
+}
+
+export function restorePairs(pairs) {
+  for (const { image, pairedWith, pairCopies } of pairs) {
+    Object.assign(image, { pairedWith, pairCopies });
+  }
+}
+
+// The sides of the card in the deck that is in a slot
+export function getCardSides(slot) {
+  return deckSides.filter(({ slots }) => slots.includes(slot));
+}
+
+// How many copies of a card in the deck aren't paired with an image
+export function copiesLeftOf(side) {
+  return copiesLeft(null, side);
+}
+
+// Show where to change it
+export function showImage({ row }) {
+  row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  row.querySelector(".custom-image-copies input").focus({ preventScroll: true });
+  row.classList.remove("found");
+  // Restarts the animation
+  void row.offsetWidth;
+  row.classList.add("found");
+}
+
+// beforePairing is called with the image once it can be used
+export function pairNewImage(file, key, beforePairing) {
+  return addImages([file], (image) => {
+    // Not there if the deck has been changed since
+    if (possibleSides(image).some((side) => side.key === key)) {
+      beforePairing(image);
+      pairWith(image, key);
+    }
+  });
+}
+
+// removeReplaced is called with the image once it can be used
+export function replaceWithNewImage(file, copies, removeReplaced) {
+  return addImages([file], (image) => {
+    image.copies = copies;
+    removeReplaced(image);
+  });
+}
+
+// prepare is called with each image, before it is shown
+export async function addImages(files, prepare = () => {}) {
   const errors = [];
   adding += files.length;
   draw();
@@ -327,6 +385,7 @@ export async function addImages(files) {
       const image = { name, label: file.name, url, bitmap, pairedWith: null, copies: 1, pairCopies: null, trim };
       image.row = createRow(image);
       images.push(image);
+      prepare(image);
     } catch (error) {
       errors.push(error.message);
     }

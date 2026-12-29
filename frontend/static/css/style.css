@@ -566,6 +566,20 @@ input[type="range"]::-moz-range-thumb {
 
 .preview-card {
   position: absolute;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+button.preview-card:is(:hover, :focus-visible, .editing) {
+  z-index: 1;
+  outline: 4px solid var(--accent-color);
+  outline-offset: -4px;
+}
+
+/* The outline would be behind the image */
+button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
+  z-index: -1;
 }
 
 .preview-bleed {
@@ -898,6 +912,61 @@ input[type="range"]::-moz-range-thumb {
 
 
 
+/* After clicking on it in the preview */
+.custom-image.found {
+  animation: found 1.2s;
+}
+
+@keyframes found {
+  0%, 60% { background-color: var(--accent-color); color: black; }
+}
+
+/* Changing a card of the deck */
+#card-editor {
+  position: fixed;
+  width: 240px;
+  margin: 0;
+  padding: 12px;
+  border: var(--border);
+  box-shadow: var(--panel-shadow);
+  background-color: var(--panel-colour);
+  color: var(--font-colour);
+}
+
+/* What changes should stay visible */
+#card-editor::backdrop {
+  background: none;
+}
+
+#card-editor form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#card-editor-title {
+  margin: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+#card-editor-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+#card-editor .chunky-button {
+  font-size: 16px;
+}
+
+#card-editor .custom-image-copies {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+
+
 /* Making the pages */
 #error {
   width: 100%;
@@ -912,11 +981,24 @@ input[type="range"]::-moz-range-thumb {
 
 #actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 #submit-button, #progress-bar {
-  flex: 1;
+  flex: 1 1 14ch;
+}
+
+/* Next to each other above it, if there isn't enough space */
+#undo-button, #save-button {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+@container (max-width: 500px) {
+  #undo-button, #save-button {
+    flex-grow: 1;
+  }
 }
 
 /* Lets the bar and its text move together */
