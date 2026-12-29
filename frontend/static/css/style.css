@@ -621,6 +621,24 @@ input[type="range"]::-moz-range-thumb {
   font-size: 20px;
 }
 
+/* Drawn, as the size and position of text in a button are different in each browser */
+#preview-controls button {
+  padding: 8px 17px;
+}
+
+#preview-controls button::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 18px;
+  background-color: currentcolor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+#previous-page::before {
+  transform: scaleX(-1);
+}
+
 #preview-page-name {
   min-width: 13ch;
   text-align: center;
