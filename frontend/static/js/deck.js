@@ -198,16 +198,27 @@ export function removeCopies(slots) {
   takeOut("backs", slots);
 }
 
-// Add copies of the card in a slot. Returns their slots.
-export function addCopies(slot, count) {
+function getFreeSlots(count) {
   const used = [...getElements("fronts"), ...getElements("backs")].flatMap(getSlots).map(Number);
   const first = used.reduce((highest, number) => Math.max(highest, number || 0), 0) + 1;
-  const added = Array.from({ length: count }, (_, i) => String(first + i));
+  return Array.from({ length: count }, (_, i) => String(first + i));
+}
+
+// Add copies of the card in a slot. Returns their slots.
+export function addCopies(slot, count) {
+  const added = getFreeSlots(count);
   for (const element of [findElement("fronts", slot), findElement("backs", slot)]) {
     if (element) {
       setSlots(element, [...getSlots(element), ...added]);
     }
   }
+  return added;
+}
+
+// Add copies of a new card with a picture that is in the deck. Returns their slots.
+export function addCards(id, count) {
+  const added = getFreeSlots(count);
+  setPicture(added, "front", id);
   return added;
 }
 

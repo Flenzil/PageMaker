@@ -91,7 +91,7 @@ function setCopies(image, copies) {
     return;
   }
 
-  const front = images.find(({ name }) => name === image.pairedWith);
+  const front = findFront(image);
   if (!front) {
     // Changes the deck, which is done in card-editor.js
     document.dispatchEvent(new CustomEvent("paired-copies-changed", { detail: { image, copies } }));
@@ -170,6 +170,18 @@ async function chooseTrim(edges, image) {
   }
 }
 
+// Slots in which image is in front of a picture of the deck
+function getCovered(image) {
+  return image.slots && getKeptSide(image) === "back" ? image.slots : [];
+}
+
+// What shows up instead is decided in card-editor.js
+function notifyUncovered(slots) {
+  if (slots.length > 0) {
+    document.dispatchEvent(new CustomEvent("fronts-uncovered", { detail: { slots } }));
+  }
+}
+
 function createRow(image) {
   const row = template.content.cloneNode(true).firstElementChild;
   row.querySelector("img").src = image.url;
@@ -206,24 +218,35 @@ function createRow(image) {
     radio.addEventListener("change", () => {
       const sides = possibleSides(image);
       const suggestion = sides.find(({ replaces }) => replaces === null) ?? sides[0];
+      // As many as there were of the card that it was on
+      const { copies: count } = getCopies(image);
+      const uncovered = getCovered(image);
       pairWith(image, radio.value === "pair" ? suggestion.key : null);
+      if (image.pairedWith === null) {
+        image.copies = count;
+      }
       update();
+      notifyUncovered(uncovered);
     });
   }
 
   const card = row.querySelector(".custom-image-card");
   card.setAttribute("aria-label", `Card to pair ${image.label} with`);
   card.addEventListener("change", () => {
+    const uncovered = getCovered(image);
     pairWith(image, card.value);
     update();
+    notifyUncovered(uncovered);
   });
 
   const removeButton = row.querySelector(".custom-image-remove");
   removeButton.setAttribute("aria-label", `Remove ${image.label}`);
   removeButton.addEventListener("click", () => {
-    images = images.filter((other) => other !== image);
+    const uncovered = getCovered(image);
+    removeImage(image);
     URL.revokeObjectURL(image.url);
     update();
+    notifyUncovered(uncovered);
   });
 
   return row;
@@ -438,6 +461,42 @@ export function makeNewCard(image, copies) {
   include(image);
 }
 
+// The same, but adds to the copies if there already is such a card
+export function makeOneSidedCard(image, copies) {
+  const existing = images.find(
+    (other) =>
+      other !== image &&
+      other.pairedWith === null &&
+      !findBehind(other) &&
+      getPictureKey(other) === getPictureKey(image) &&
+      other.trim === image.trim,
+  );
+  if (existing) {
+    existing.copies += copies;
+    removeImage(image);
+  } else {
+    makeNewCard(image, copies);
+  }
+}
+
+export function removeImage(image) {
+  images = images.filter((other) => other !== image);
+}
+
+// The image on the back of a card that has another image on its front, if any
+export function findBehind(front) {
+  return images.find(({ pairedWith }) => pairedWith === front.name);
+}
+
+export function findFront(back) {
+  return images.find(({ name }) => name === back.pairedWith);
+}
+
+// The same for images of the same file, also after refreshing the page
+export function getPictureKey({ file }) {
+  return `${file.name} ${file.size} ${file.lastModified}`;
+}
+
 export function putBehind(image, front) {
   Object.assign(image, { pairedWith: front.name, pairCopies: null, slots: null });
   include(image);
@@ -472,11 +531,8 @@ export function restoreUses(before, after) {
 }
 
 // Show where to change it
-export function showImage({ row }, focus) {
+export function showImage({ row }) {
   row.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  if (focus) {
-    row.querySelector(".custom-image-copies input").focus({ preventScroll: true });
-  }
   row.classList.remove("found");
   // Restarts the animation
   void row.offsetWidth;

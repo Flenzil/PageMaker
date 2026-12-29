@@ -1,17 +1,22 @@
 import { showError } from "./api.js";
 import {
   createImage,
+  findBehind,
   findCustomImage,
   findImageInSlot,
   getImages,
   getKeptSide,
+  getPictureKey,
   makeNewCard,
+  makeOneSidedCard,
   putBehind,
   putOn,
+  removeImage,
   showImage,
   takeOff,
 } from "./custom-images.js";
 import {
+  addCards,
   addCopies,
   countCards,
   edit,
@@ -49,6 +54,8 @@ const preview = document.getElementById("preview");
 
 // The copy that was clicked on, and which side of it
 let slot = null;
+// The image on its front, if the card isn't in the deck but only has the user's own images
+let ownFront = null;
 let clickedSide = "front";
 let clickedArea = null;
 // Changing the number of copies a few times is undone in one go
@@ -57,12 +64,40 @@ let key = null;
 let pickingSide = "front";
 
 // The card that was clicked on, and all copies that are the same on both sides:
-// slots:  of those copies, with the one that was clicked on first
+// count:    how many there are
+// front:    name of its picture
+// back:     the same, or null
+// deckCard: if it is in the deck, see getDeckCard
+// ownBack:  if it isn't, the image on its back, if any
+function getClicked() {
+  if (ownFront) {
+    if (!getImages().includes(ownFront)) {
+      return null;
+    }
+    const ownBack = findBehind(ownFront);
+    return { count: ownFront.copies, front: ownFront.label, back: ownBack?.label ?? null, ownBack };
+  }
+
+  const deckCard = getDeckCard();
+  if (!deckCard) {
+    return null;
+  }
+  const { slots, image, custom } = deckCard;
+  const describe = (side) => {
+    if (custom === side) {
+      return image.label;
+    }
+    return deckCard[side] === null ? null : getName(deckCard[side]);
+  };
+  return { count: slots.length, front: describe("front"), back: describe("back"), deckCard };
+}
+
+// slots:  of all copies, with the one that was clicked on first
 // front:  id of its picture in the deck, which can be hidden by image
 // back:   the same, or null
 // image:  the user's own image on one of its sides, if any
 // custom: which side that is
-function getClicked() {
+function getDeckCard() {
   const card = getCard(slot);
   if (!card) {
     return null;
@@ -82,19 +117,24 @@ function getChosenSlots({ slots }) {
   return scopeAll.checked ? slots : [slot];
 }
 
-function markCards() {
-  const clicked = dialog.open ? getClicked() : null;
-  const slots = clicked ? getChosenSlots(clicked) : [];
-  for (const card of preview.children) {
-    card.classList.toggle("editing", slots.includes(card.dataset.slot));
-  }
+function getChosenCount({ count }) {
+  return scopeAll.checked ? count : 1;
 }
 
-function describe(card, side) {
-  if (card.custom === side) {
-    return card.image.label;
+function markCards() {
+  const clicked = dialog.open ? getClicked() : null;
+  const isMarked = (other) => {
+    if (!clicked || !scopeAll.checked) {
+      return clicked !== null && other === slot;
+    }
+    // These have the slots custom:number:copy
+    return ownFront
+      ? other.startsWith(`custom:${getImages().indexOf(ownFront)}:`)
+      : clicked.deckCard.slots.includes(other);
+  };
+  for (const card of preview.children) {
+    card.classList.toggle("editing", card.dataset.slot !== undefined && isMarked(card.dataset.slot));
   }
-  return card[side] === null ? `Back of ${describe(card, "front")}` : getName(card[side]);
 }
 
 function draw() {
@@ -104,9 +144,9 @@ function draw() {
     return;
   }
 
-  const count = card.slots.length;
-  const hasBack = card.back !== null || card.custom === "back";
-  title.textContent = describe(card, clickedSide);
+  const { count, deckCard } = card;
+  const hasBack = card.back !== null;
+  title.textContent = card[clickedSide] ?? `Back of ${card.front}`;
   if (copies.valueAsNumber !== count) {
     copies.value = count;
   }
@@ -123,8 +163,8 @@ function draw() {
   unpairButton.hidden = !hasBack;
   // The user's own image would be left without a card
   removeBackButton.textContent = clickedSide === "back" ? "Remove this back" : "Remove its back";
-  removeBackButton.hidden = !hasBack || card.custom === "front";
-  removeButton.disabled = getChosenSlots(card).length === countCards();
+  removeBackButton.hidden = !hasBack || deckCard?.custom === "front";
+  removeButton.disabled = Boolean(deckCard) && getChosenCount(card) === countCards();
   document.getElementById("card-editor-note").hidden = !removeButton.disabled;
 }
 
@@ -161,13 +201,15 @@ preview.addEventListener("click", ({ target }) => {
   clickedArea = clicked.getBoundingClientRect();
   key = Symbol("copies");
 
+  const [kind, number] = slot.split(":");
+  ownFront = kind === "custom" ? getImages()[Number(number)] : null;
+
+  // The edges can be changed there
   const image = findCustomImage(clicked.dataset.id);
-  const card = getClicked();
   if (image) {
-    // Everything about cards that aren't in the deck is in the list of images
-    showImage(card?.image ?? image, !card);
+    showImage(image);
   }
-  if (card) {
+  if (getClicked()) {
     scopeAll.checked = true;
     showPicker(false);
     draw();
@@ -200,7 +242,13 @@ function changeCopies({ slots, image }, count, changeKey) {
 }
 
 function setCopies(count) {
-  changeCopies(getClicked(), count, key);
+  if (ownFront) {
+    edit(() => {
+      ownFront.copies = count;
+    }, key);
+  } else {
+    changeCopies(getDeckCard(), count, key);
+  }
   draw();
 }
 
@@ -210,7 +258,7 @@ document.addEventListener("paired-copies-changed", ({ detail: { image, copies: c
 });
 
 for (const button of steps) {
-  button.addEventListener("click", () => setCopies(getClicked().slots.length + Number(button.dataset.step)));
+  button.addEventListener("click", () => setCopies(getClicked().count + Number(button.dataset.step)));
 }
 copies.addEventListener("input", () => {
   // Keep the last number that was valid while typing
@@ -219,15 +267,64 @@ copies.addEventListener("input", () => {
   }
 });
 copies.addEventListener("change", () => {
-  copies.value = getClicked().slots.length;
+  copies.value = getClicked().count;
 });
 scope.addEventListener("change", () => {
   draw();
   markCards();
 });
 
-removeButton.addEventListener("click", () => {
+// When an image is taken off of a card that only has a picture on its back, that becomes the front
+document.addEventListener("fronts-uncovered", ({ detail: { slots } }) => {
+  const changed = slots.filter((other) => {
+    const card = getCard(other);
+    return card && card.front === card.back && !findImageInSlot(other);
+  });
+  if (changed.length > 0) {
+    edit(() => setPicture(changed, "back", null));
+  }
+});
+
+// Images to use for only some of the copies that have image now. The others keep it.
+async function separate(image, isPartial) {
+  return image && isPartial ? createImage(image.file, image.trim) : (image ?? null);
+}
+
+// Change the chosen copies of a card that only has the user's own images. change is called with both of
+// them, which are only on those copies, and their number. Those that aren't used after it are removed.
+async function changeOwnCard(change, prepare = () => null) {
   const card = getClicked();
+  const [front, back, count] = [ownFront, card.ownBack, getChosenCount(card)];
+  const isPartial = count < card.count;
+  dialog.close();
+
+  try {
+    const [newFront, newBack] = [await separate(front, isPartial), await separate(back, isPartial)];
+    const prepared = await prepare(count);
+    // The images can be changed while they are being sent
+    if (!getImages().includes(front) || front.copies !== card.count || findBehind(front) !== back) {
+      return;
+    }
+    edit(() => {
+      if (isPartial) {
+        front.copies -= count;
+      } else {
+        removeImage(front);
+        removeImage(back);
+      }
+      change({ front: newFront, back: newBack, count, prepared });
+    });
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+removeButton.addEventListener("click", () => {
+  if (ownFront) {
+    changeOwnCard(() => {});
+    return;
+  }
+  const card = getDeckCard();
   const slots = getChosenSlots(card);
   dialog.close();
   edit(() => {
@@ -240,32 +337,35 @@ removeButton.addEventListener("click", () => {
 
 // Make both sides of the chosen copies the front of their own card
 unpairButton.addEventListener("click", async () => {
-  const card = getClicked();
+  if (ownFront) {
+    changeOwnCard(({ front, back, count }) => {
+      makeOneSidedCard(front, count);
+      makeOneSidedCard(back, count);
+    });
+    return;
+  }
+
+  const card = getDeckCard();
   const slots = getChosenSlots(card);
   const { image } = card;
   dialog.close();
 
-  let ownCard = image;
-  if (image && slots.length < image.slots.length) {
-    // The other copies keep the image
-    try {
-      ownCard = await createImage(image.file, image.trim);
-    } catch (error) {
-      showError(error.message);
-      return;
-    }
-    // The deck can be changed while the image is being sent
-    if (!slots.every((other) => getCard(other) && findImageInSlot(other) === image)) {
-      return;
-    }
+  let ownCard = null;
+  try {
+    ownCard = await separate(image, slots.length < image?.slots.length);
+  } catch (error) {
+    showError(error.message);
+    return;
+  }
+  // The deck can be changed while the image is being sent
+  if (!slots.every((other) => getCard(other) && findImageInSlot(other) === image)) {
+    return;
   }
 
   edit(() => {
     if (image) {
-      if (ownCard !== image) {
-        takeOff(image, slots);
-      }
-      makeNewCard(ownCard, slots.length);
+      takeOff(image, slots);
+      makeOneSidedCard(ownCard, slots.length);
       if (card.custom === "front") {
         setPicture(slots, "front", card.back);
       }
@@ -279,7 +379,11 @@ unpairButton.addEventListener("click", async () => {
 });
 
 removeBackButton.addEventListener("click", () => {
-  const card = getClicked();
+  if (ownFront) {
+    changeOwnCard(({ front, count }) => makeOneSidedCard(front, count));
+    return;
+  }
+  const card = getDeckCard();
   const slots = getChosenSlots(card);
   dialog.close();
   edit(() => {
@@ -298,13 +402,63 @@ function getMovableSlots(id, slots) {
 
 // The same for the user's own images
 function isMovable(image) {
-  return image.pairedWith === null && !getImages().some(({ pairedWith }) => pairedWith === image.name);
+  return image.pairedWith === null && !findBehind(image);
+}
+
+// The image to use for a picture, or null if it is in the deck. What is left of an image that is moved and
+// has more copies stays a card.
+async function getNewImage({ file, trim, ownImage, isMoved }, count) {
+  if (!file) {
+    return null;
+  }
+  return isMoved && ownImage.copies <= count ? ownImage : createImage(file, trim);
+}
+
+// The same as putPicture, for a card that only has the user's own images
+function putPictureOnOwnCard(side, picture) {
+  const { id, ownImage, isMoved } = picture;
+
+  return changeOwnCard(
+    ({ front, back, count, prepared: newImage }) => {
+      if (isMoved && ownImage && newImage !== ownImage) {
+        ownImage.copies -= count;
+      }
+
+      if (newImage) {
+        const [newFront, newBack] = side === "front" ? [newImage, back] : [front, newImage];
+        makeNewCard(newFront, count);
+        if (newBack) {
+          putBehind(newBack, newFront);
+        }
+        return;
+      }
+
+      // Cards with a picture of the deck are in the deck
+      const moved = isMoved ? getMovableSlots(id, []).slice(0, count) : [];
+      const slots = addCards(id, count);
+      if (side === "back") {
+        // Every card in the deck needs a front, which is hidden by the image
+        setPicture(slots, "back", id);
+        putOn(front, slots, "back");
+      } else if (back) {
+        putOn(back, slots, "front");
+      }
+      removeCopies(moved);
+    },
+    (count) => getNewImage(picture, count),
+  );
 }
 
 // Put a picture on one side of the chosen copies: { id } of one in the deck, or { file, trim } of an image.
 // With isMoved it is taken from the card that has it now, which is ownImage for an image.
-async function putPicture(side, { id, file, trim, ownImage, isMoved = false }) {
-  const card = getClicked();
+async function putPicture(side, picture) {
+  if (ownFront) {
+    await putPictureOnOwnCard(side, picture);
+    return;
+  }
+
+  const { id, ownImage, isMoved } = picture;
+  const card = getDeckCard();
   const slots = getChosenSlots(card);
   const { image } = card;
   dialog.close();
@@ -314,11 +468,7 @@ async function putPicture(side, { id, file, trim, ownImage, isMoved = false }) {
   // Each image is on one kind of card, so it has to be split if only some of its copies change
   let otherImage = isOnOtherSide ? image : null;
   try {
-    // What is left of an image with more copies stays a card
-    const isWholeImage = isMoved && ownImage?.copies <= slots.length;
-    if (file) {
-      newImage = isWholeImage ? ownImage : await createImage(file, trim);
-    }
+    newImage = await getNewImage(picture, slots.length);
     if (isOnOtherSide && slots.length < image.slots.length) {
       otherImage = await createImage(image.file, image.trim);
     }
@@ -396,15 +546,14 @@ function createTile(name, url, picture) {
 
 function drawTiles() {
   const isMoved = pickerMove.checked;
-  const slots = getChosenSlots(getClicked());
+  const slots = ownFront ? [] : getChosenSlots(getDeckCard());
   let ownImages = getImages();
   let pictures = getPictures();
   if (isMoved) {
-    ownImages = ownImages.filter(isMovable);
+    ownImages = ownImages.filter((image) => image !== ownFront && isMovable(image));
     pictures = pictures.filter((id) => getMovableSlots(id, slots).length > 0);
   } else {
-    // Images that share a file are the same picture
-    ownImages = [...new Map(ownImages.map((image) => [image.file, image])).values()];
+    ownImages = [...new Map(ownImages.map((image) => [getPictureKey(image), image])).values()];
   }
 
   pickerList.replaceChildren(
