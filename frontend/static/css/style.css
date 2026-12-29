@@ -1014,6 +1014,12 @@ button.preview-card:is(:hover, :focus-visible, .editing) .preview-bleed {
   outline: 4px solid var(--accent-color);
 }
 
+#card-editor-paired {
+  margin: 2px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 #card-editor-note {
   margin: 0;
   font-size: 13px;

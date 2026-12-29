@@ -33,6 +33,7 @@ const GAP = 10; // px
 const dialog = document.getElementById("card-editor");
 const main = document.getElementById("card-editor-main");
 const title = document.getElementById("card-editor-title");
+const pairedText = document.getElementById("card-editor-paired");
 const copies = document.getElementById("card-editor-copies");
 const steps = dialog.querySelectorAll(".stepper button");
 const scope = document.getElementById("card-editor-scope");
@@ -147,6 +148,8 @@ function draw() {
   const { count, deckCard } = card;
   const hasBack = card.back !== null;
   title.textContent = card[clickedSide] ?? `Back of ${card.front}`;
+  pairedText.hidden = !hasBack;
+  pairedText.textContent = `Paired with ${clickedSide === "front" ? card.back : card.front}`;
   if (copies.valueAsNumber !== count) {
     copies.value = count;
   }
