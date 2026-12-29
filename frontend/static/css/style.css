@@ -827,54 +827,49 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .custom-image-name {
-  /* Next to the edges, with everything else below */
-  flex: 1 1 calc(100% - 34ch);
+  /* Next to the copies */
+  flex: 1 1 calc(100% - 22ch);
   min-width: 12ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.custom-image-edges {
-  order: 1;
-  max-width: 100%;
-}
-
-.custom-image :is(.custom-image-use, .custom-image-front, .custom-image-copies) {
-  order: 2;
-}
-
 .custom-image :is(.custom-image-edges, .custom-image-copies) {
   display: flex;
   align-items: center;
   gap: 1ch;
+  max-width: 100%;
   white-space: nowrap;
 }
 
-/* The edges and the card that it is the back of */
+/* The edges and the card that it is paired with */
 .custom-image select {
   flex: 1;
   min-width: 0;
 }
 
-.custom-image-front {
-  flex: 1 1 15ch;
+.custom-image .custom-image-card {
+  flex-basis: 20ch;
 }
 
-/* Wide enough for a line of its own for the name, and one for everything else */
+.custom-image-edges {
+  flex: 0 1 28ch;
+}
+
+/* The name and how it is used on the left, the copies and edges on the right */
 @container (min-width: 714px) {
   .custom-image-options {
     display: grid;
-    /* The edges are below each other, whatever is next to them */
-    grid-template-columns: max-content minmax(20ch, 1fr) minmax(0, 30ch);
+    grid-template-columns: max-content minmax(0, 1fr) minmax(0, 30ch);
   }
 
   .custom-image-name {
-    grid-column: 1 / -1;
+    grid-column: 1 / 3;
   }
 
   .custom-image-edges {
-    order: 3;
+    grid-column: 3;
   }
 }
 

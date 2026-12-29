@@ -60,21 +60,30 @@ def create_custom_cards(
         (list[Card]): Extra back sides, which share slots with their front side
     '''
     images = list(images)
-    slots_by_front = {card.id: card.slots for card in cards}
+    # Those that don't have a custom back yet
+    slots_by_front = {card.id: list(card.slots) for card in cards}
     fronts = []
     backs = []
 
     for number, image in enumerate(images):
         if image.back_of is None:
-            slots = [f'custom:{number}:{copy}' for copy in range(image.copies)]
-            slots_by_front[image.file_name] = slots
+            slots = [f'custom:{number}:{copy}' for copy in range(image.copies or 1)]
+            slots_by_front[image.file_name] = list(slots)
             fronts.append(create_custom_card(image, slots, image_dir))
 
-    for image in images:
+    # Those that use all copies that are left have to be last
+    for image in sorted(images, key=lambda image: image.copies is None):
         if image.back_of is not None:
             if image.back_of not in slots_by_front:
                 raise InvalidProjectException(f'There is no card to use {image.file_name} as the back of.')
-            backs.append(create_custom_card(image, slots_by_front[image.back_of], image_dir))
+
+            slots = slots_by_front[image.back_of]
+            copies = len(slots) if image.copies is None else image.copies
+            if not 1 <= copies <= len(slots):
+                raise InvalidProjectException(f'There are not enough copies of the card to use {image.file_name} for.')
+
+            backs.append(create_custom_card(image, slots[:copies], image_dir))
+            slots_by_front[image.back_of] = slots[copies:]
 
     return fronts, backs
 

@@ -57,7 +57,7 @@ def get_custom_images_from_form() -> list[CustomImage]:
         valid = all(
             isinstance(image.file_name, str)
             and isinstance(image.back_of, str|None)
-            and type(image.copies) is int and 1 <= image.copies <= MAX_COPIES
+            and (image.copies is None or type(image.copies) is int and 1 <= image.copies <= MAX_COPIES)
             and type(image.trim) in (int, float) and 0 <= image.trim <= MAX_TRIM
             for image in images
         )
@@ -117,6 +117,7 @@ def preview():
         return jsonify(pages=describe_pages(example_project(), options)[:1], deck=None)
 
     pages = describe_pages(project, options)
+    slots_with_back = {slot for back in project.backs if not back.is_custom for slot in back.slots}
     sheets = [page for page in pages if not page['name'].endswith('back')]
     backs = [page for page in pages if page['name'].endswith('back')]
     return jsonify(pages=pages, deck={
@@ -125,7 +126,13 @@ def preview():
         'two_sided': sum(len(page['cards']) for page in backs),
         'sheets': len(sheets),
         'until_new_page': sum(page['spaces'] for page in sheets),
-        'fronts': [{'id': card.id, 'name': card.name} for card in project.fronts if not card.is_custom],
+        # Those that custom images can be paired with
+        'fronts': [{
+            'id': card.id,
+            'name': card.name,
+            'copies': card.copies,
+            'has_back': not slots_with_back.isdisjoint(card.slots),
+        } for card in project.fronts if not card.is_custom],
     })
 
 

@@ -65,7 +65,10 @@ class TestFrontend(unittest.TestCase):
             'two_sided': 1,
             'sheets': 1,
             'until_new_page': 7,
-            'fronts': [{'id': 'red', 'name': 'Red'}, {'id': 'green', 'name': 'Green'}],
+            'fronts': [
+                {'id': 'red', 'name': 'Red', 'copies': 1, 'has_back': True},
+                {'id': 'green', 'name': 'Green', 'copies': 1, 'has_back': False},
+            ],
         })
         self.assertEqual([page['name'] for page in response['pages']], ['1', '1 back'])
 
@@ -143,7 +146,7 @@ class TestFrontend(unittest.TestCase):
         for images in (
             'junk', '1', '["a.png"]', '[{}]', '[{"file_name": "../a.png"}]', '[{"file_name": "a.png", "copies": 0}]',
             '[{"file_name": "a.png", "copies": 1000000}]', '[{"file_name": "a.png", "trim": -1}]',
-            '[{"file_name": "a.png", "back_of": "missing"}]',
+            '[{"file_name": "a.png", "back_of": "missing"}]', '[{"file_name": "a.png", "back_of": "red", "copies": 2}]',
         ):
             with self.subTest(images=images):
                 self.assertEqual(self.post('/preview', custom_images=images).status_code, 400)

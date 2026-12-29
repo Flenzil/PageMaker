@@ -62,6 +62,27 @@ class TestCreateCustomCards(unittest.TestCase):
         self.assertEqual(fronts[0].slots, backs[0].slots)
         self.assertNotEqual(fronts[0].id, backs[0].id)
 
+    def test_backs_for_some_of_the_copies(self):
+        front = CustomImage('front.png', copies=5)
+        _, backs = self.create(
+            CustomImage('rest.png', back_of='front.png'), CustomImage('two.png', back_of='front.png', copies=2),
+            CustomImage('one.png', back_of='1234abcd', copies=1), front
+        )
+        slots = {back.name: back.slots for back in backs}
+
+        self.assertEqual([len(slots[name]) for name in ('two.png', 'rest.png')], [2, 3])
+        self.assertFalse(set(slots['two.png']) & set(slots['rest.png']))
+        self.assertEqual(slots['one.png'], ['1'])
+        # Shared with the card itself, so should not change
+        self.assertEqual(self.front.slots, ['1', '2'])
+
+    def test_more_backs_than_copies(self):
+        back = CustomImage('back.png', back_of='1234abcd', copies=3)
+        for images in ([back], [CustomImage('a.png', back_of='1234abcd'), CustomImage('b.png', back_of='1234abcd')]):
+            with self.subTest(images=images):
+                with self.assertRaisesRegex(InvalidProjectException, 'not enough copies'):
+                    self.create(*images)
+
     def test_custom_fronts_do_not_share_slots(self):
         fronts, backs = self.create(CustomImage('a.png', copies=2), CustomImage('b.png'))
 
