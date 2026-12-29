@@ -157,6 +157,16 @@ class TestFrontend(unittest.TestCase):
             with self.subTest(images=images):
                 self.assertEqual(self.post('/preview', custom_images=images).status_code, 400)
 
+    def test_search_mpcfill(self):
+        with patch('frontend.app.mpcfill') as mpcfill:
+            mpcfill.search.return_value = {'cards': [], 'total': 0}
+            mpcfill.get_cardback.return_value = 'back'
+            self.assertEqual(self.client.get('/mpcfill/search?query=sol+ring').json, {'cards': [], 'total': 0})
+            mpcfill.search.assert_called_once_with('sol ring')
+            self.assertEqual(self.client.get('/mpcfill/cardback').json, {'id': 'back'})
+
+        self.assertEqual(self.client.get('/mpcfill/search').status_code, 400)
+
     def test_failed_job_gives_reason(self):
         with patch('frontend.jobs.build_pages', side_effect=OSError('secret detail')):
             with self.assertLogs('frontend.jobs', 'ERROR'):

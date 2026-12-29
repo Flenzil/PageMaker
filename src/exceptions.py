@@ -15,6 +15,9 @@ class MissingImagesException(ImageException):
         reasons = '\n'.join(f'  {name}: {error}' for name, error in errors.items())
         super().__init__(f'Unable to get images for {len(errors)} card(s):\n{reasons}')
 
+class SearchException(PageMakerException):
+    '''Unable to search for cards'''
+
 # Used internally to choose how to continue a download
 class QuotaExceededException(Exception):
     pass
