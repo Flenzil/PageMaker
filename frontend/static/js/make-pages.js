@@ -1,23 +1,23 @@
 import { request, sendForm, showError } from "./api.js";
 
 const POLL_MILLISECONDS = 400;
+const DONE_MILLISECONDS = 1500;
 
 const submitButton = document.getElementById("submit-button");
 const progressBar = document.getElementById("progress-bar");
-const progressFill = document.getElementById("progress-fill");
 const progressText = document.getElementById("progress-text");
-const downloadLink = document.getElementById("download-link");
 
 const STAGES = {
   waiting: () => "Waiting to start",
   images: ({ done, total }) => `Getting images ${done}/${total}`,
   pages: ({ done, total }) => `Making pages ${done}/${total}`,
   zipping: () => "Zipping",
+  done: () => "Done, check your downloads",
 };
 
 function showProgress(job) {
-  const percentage = job.stage === "zipping" ? 100 : job.total ? (100 * job.done) / job.total : 0;
-  progressFill.style.width = `${percentage}%`;
+  const percentage = ["zipping", "done"].includes(job.stage) ? 100 : job.total ? (100 * job.done) / job.total : 0;
+  progressBar.style.setProperty("--progress", `${percentage}%`);
   progressBar.setAttribute("aria-valuenow", Math.round(percentage));
   progressText.textContent = STAGES[job.stage](job);
 }
@@ -33,7 +33,6 @@ function setBusy(busy) {
 
 async function makePages() {
   showError(null);
-  downloadLink.hidden = true;
   showProgress({ stage: "waiting" });
   setBusy(true);
 
@@ -49,9 +48,12 @@ async function makePages() {
       job = await request(`/jobs/${job.id}`);
     }
 
-    downloadLink.href = `/jobs/${job.id}/pages`;
-    downloadLink.hidden = false;
-    downloadLink.click();
+    const link = document.createElement("a");
+    link.href = `/jobs/${job.id}/pages`;
+    link.click();
+
+    showProgress(job);
+    await sleep(DONE_MILLISECONDS);
   } catch (error) {
     showError(error.message);
   } finally {

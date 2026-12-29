@@ -814,7 +814,15 @@ input[type="range"]::-moz-range-thumb {
   flex: 1;
 }
 
+/* Lets the bar and its text move together */
+@property --progress {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
 #progress-bar {
+  transition: --progress 0.3s !important;
   position: relative;
   height: 40px;
   padding: 4px;
@@ -824,20 +832,20 @@ input[type="range"]::-moz-range-thumb {
 
 #progress-fill {
   height: 100%;
-  width: 0;
+  width: var(--progress);
   background-color: var(--accent-color);
-  transition: width 0.3s !important;
 }
 
-/* Has its own background to be readable on top of the bar */
+/* As large as the bar, to change colour exactly where it is filled in */
 #progress-text {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 0 10px;
+  inset: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
-  background-color: var(--panel-colour);
+  background: linear-gradient(to right, black var(--progress), var(--font-colour) var(--progress)) text;
+  color: transparent;
 }
 
 
