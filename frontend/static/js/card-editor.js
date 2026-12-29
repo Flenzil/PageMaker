@@ -175,15 +175,15 @@ preview.addEventListener("click", ({ target }) => {
   }
 });
 
-function setCopies(count) {
-  const { slots, image } = getClicked();
+// Change how many there are of a card that is now in slots. Changes with the same key are undone together.
+function changeCopies({ slots, image }, count, changeKey) {
   if (count === slots.length) {
     return;
   }
 
   edit(() => {
     if (count > slots.length) {
-      const added = addCopies(slot, count - slots.length);
+      const added = addCopies(slots[0], count - slots.length);
       if (image) {
         putOn(image, [...slots, ...added], getKeptSide(image));
       }
@@ -194,9 +194,18 @@ function setCopies(count) {
         takeOff(image, removed);
       }
     }
-  }, key);
+  }, changeKey);
+}
+
+function setCopies(count) {
+  changeCopies(getClicked(), count, key);
   draw();
 }
+
+// In the list of images
+document.addEventListener("paired-copies-changed", ({ detail: { image, copies: count } }) => {
+  changeCopies({ slots: image.slots, image }, count, image);
+});
 
 for (const button of steps) {
   button.addEventListener("click", () => setCopies(getClicked().slots.length + Number(button.dataset.step)));

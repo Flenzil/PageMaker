@@ -13,7 +13,7 @@ const MAX_COPIES = Number(template.content.querySelector(".custom-image-copies i
 // label:      its original file name
 // url:        to show it with
 // pairedWith: key of the side that is on its other side, see getSides, or null if it is a new card
-// copies:     as a new card
+// copies:     as a new card, including those with another image on the back
 // pairCopies: how many copies of the card that it is paired with, or null for all of them
 // slots:      those of the copies in the deck that it is on, or null if it isn't on a card of the deck
 // trim:       how much to cut off around the card, in mm
@@ -72,31 +72,46 @@ function possibleSides(image) {
   return getSides(image).filter((side) => copiesLeft(image, side) > 0);
 }
 
-// The number of copies of image, and the most that it could have
+// How many cards image is on, and the most that it could be on
 function getCopies(image) {
   if (image.pairedWith === null) {
     return { copies: image.copies, max: MAX_COPIES };
   }
-  const max = copiesLeft(image, getPairedSide(image));
-  return { copies: image.pairCopies ?? max, max };
+  const side = getPairedSide(image);
+  const copies = image.pairCopies ?? copiesLeft(image, side);
+  // The same card can also be there without this image
+  return { copies, max: MAX_COPIES - (side.copies - copies) };
 }
 
+// Change the number of cards that image is on. That is of both sides, also if it is paired.
 function setCopies(image, copies) {
   if (image.pairedWith === null) {
     image.copies = copies;
-  } else {
-    // All stays all when the card gets more copies, unless other images have some of them
-    const isShared = getSharing(image, getPairedSide(image)).length > 0;
-    image.pairCopies = copies === getCopies(image).max && !isShared ? null : copies;
+    update();
+    return;
   }
+
+  const front = images.find(({ name }) => name === image.pairedWith);
+  if (!front) {
+    // Changes the deck, which is done in card-editor.js
+    document.dispatchEvent(new CustomEvent("paired-copies-changed", { detail: { image, copies } }));
+    return;
+  }
+
+  front.copies += copies - getCopies(image).copies;
+  if (image.pairCopies !== null) {
+    image.pairCopies = copies;
+  }
+  update();
 }
 
 function pairWith(image, key) {
   image.pairedWith = key;
   image.pairCopies = null;
   image.slots = null;
-  if (key !== null) {
-    setCopies(image, getCopies(image).max);
+  // All copies that are left. It gets more if the card does, unless other images have some of them.
+  if (key !== null && getSharing(image, getPairedSide(image)).length > 0) {
+    image.pairCopies = copiesLeft(image, getPairedSide(image));
   }
 }
 
@@ -167,14 +182,12 @@ function createRow(image) {
   for (const button of row.querySelectorAll(".stepper button")) {
     button.addEventListener("click", () => {
       setCopies(image, getCopies(image).copies + Number(button.dataset.step));
-      update();
     });
   }
   copies.addEventListener("input", () => {
     // Keep the last number that was valid while typing
     if (copies.value !== "" && copies.checkValidity()) {
       setCopies(image, copies.valueAsNumber);
-      update();
     }
   });
   copies.addEventListener("change", () => {
@@ -244,6 +257,10 @@ function updateRow(image) {
   card.hidden = !isPaired;
   // There isn't always enough space for all of it
   card.dataset.tooltip = card.selectedOptions[0]?.text ?? "";
+
+  row.querySelector(".custom-image-remove").dataset.tooltip = isPaired
+    ? "Take this image off. The other side of the card stays."
+    : "Remove this image.";
 
   const { copies, max } = getCopies(image);
   const number = row.querySelector(".custom-image-copies input");

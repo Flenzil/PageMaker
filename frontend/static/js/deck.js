@@ -238,6 +238,10 @@ export function setPicture(slots, side, id) {
 
 undoButton.addEventListener("click", () => {
   const { text, before, after, isOtherDeck, ...previous } = history.pop();
+  // What is changed from here on is undone separately
+  if (history.length > 0) {
+    history.at(-1).key = null;
+  }
   deck = parse(text);
   ({ name, isChanged } = previous);
   latest += 1;
