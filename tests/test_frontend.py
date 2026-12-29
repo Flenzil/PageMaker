@@ -167,6 +167,12 @@ class TestFrontend(unittest.TestCase):
 
         self.assertEqual(self.client.get('/mpcfill/search').status_code, 400)
 
+    def test_suggest_card_names(self):
+        with patch('frontend.app.card_names') as card_names:
+            card_names.suggest.return_value = ['Sol Ring']
+            self.assertEqual(self.client.get('/card-names?query=so').json, {'names': ['Sol Ring']})
+            card_names.suggest.assert_called_once_with('so')
+
     def test_failed_job_gives_reason(self):
         with patch('frontend.jobs.build_pages', side_effect=OSError('secret detail')):
             with self.assertLogs('frontend.jobs', 'ERROR'):

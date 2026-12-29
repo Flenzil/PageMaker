@@ -36,6 +36,7 @@ crop_mark_border_size_default = 0.2
 
 mpcfill_bleed = 3.175 # MPCFill images have a 1/8" = 3.175mm bleed on all sides.
 mpcfill_url = 'https://mpcfill.com' # Used to search for cards on the web page.
+scryfall_url = 'https://api.scryfall.com' # Used to suggest names of cards, not for images.
 
 
 # Limits on the page size number i.e the '4' in A4.

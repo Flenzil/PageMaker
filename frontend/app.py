@@ -12,6 +12,7 @@ from src.card import Card, CustomImage
 from src.card_maker import combine_front_and_backs
 from src.core import Project, add_custom_images, read_project
 from src.exceptions import InvalidOptionsException, InvalidProjectException, PageMakerException
+from src.card_names import CardNames
 from src.mpcfill import MPCFill
 from src.options import Options
 from src.preview import describe_pages
@@ -21,6 +22,7 @@ app.config['MAX_CONTENT_LENGTH'] = 100 * 1000 ** 2
 jobs = Jobs()
 custom_images = CustomImages()
 mpcfill = MPCFill()
+card_names = CardNames(mpcfill.get_pairs)
 
 # Of each custom image
 MAX_COPIES = 999
@@ -165,6 +167,11 @@ def preview():
 @app.get('/mpcfill/search')
 def search_mpcfill():
     return jsonify(mpcfill.search(request.args.get('query', '')))
+
+
+@app.get('/card-names')
+def suggest_card_names():
+    return jsonify(names=card_names.suggest(request.args.get('query', '')))
 
 
 @app.get('/mpcfill/cardback')
